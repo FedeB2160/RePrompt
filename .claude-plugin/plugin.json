@@ -9,8 +9,15 @@
   "homepage": "https://github.com/FedeB2160/reprompt",
   "repository": "https://github.com/FedeB2160/reprompt",
   "license": "MIT",
-  "keywords": ["prompt", "prompt-engineering", "prompt-optimizer", "skill", "mod"],
+  "keywords": [
+    "prompt",
+    "prompt-engineering",
+    "prompt-optimizer",
+    "skill",
+    "mod"
+  ],
   "engines": {
     "claude-code": ">=2.1.335"
-  }
+  },
+  "types": "./types/index.d.ts"
 }

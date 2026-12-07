@@ -1,32 +1,8 @@
 import type { EngineInterface } from 'claude-code'
 
-export type Mode = 'auto' | 'run' | 'export'
+import type { Loaded, Mode, Settings, Source } from '../types'
 
-export type Settings = {
-  version: 1
-  auto: boolean
-  direct: boolean
-  threshold: number
-  rounds: number
-  mode: Mode
-  target: string | null
-  lang: string
-  brand: string | null
-  mcp: string[]
-  minLength: number
-  skip: string[]
-  bypass: string
-  superpowers: boolean
-  historySize: number
-}
-
-export type Source = 'default' | 'global' | 'project'
-
-export type Loaded = {
-  settings: Settings
-  sources: { [K in keyof Settings]: Source }
-  warnings: string[]
-}
+export type { Loaded, Mode, Settings, Source }
 
 export type Paths = { dir: string; global: string; project: string | null; history: string }
 
@@ -152,12 +128,14 @@ export async function resolvePaths($: EngineInterface): Promise<Paths> {
 }
 
 /** The engine's files, as `Files`. */
-export const engineFiles = ($: EngineInterface): Files => ({
-  read: path => $.fs.read(path).catch(() => null),
-  write: async (path, text) => {
-    await $.fs.write(path, text)
-  },
-})
+export function engineFiles($: EngineInterface): Files {
+  return {
+    read: path => $.fs.read(path).catch(() => null),
+    write: async (path, text) => {
+      await $.fs.write(path, text)
+    },
+  }
+}
 
 const readText = (files: Files, path: string | null): Promise<string | null> =>
   path ? files.read(path) : Promise.resolve(null)

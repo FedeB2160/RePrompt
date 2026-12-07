@@ -1,9 +1,8 @@
 import type { Settings } from './config'
 
-export type RouteKind = 'auto' | 'manual' | 'iterate'
+import type { Decision, PendingRoute, RouteKind } from '../types'
 
-/** What a /reprompt command asked for, read by the next prompt it submits. */
-export type PendingRoute = { kind: 'manual' | 'iterate'; feedback?: string; lastOptimized?: string; previous?: boolean }
+export type { Decision, PendingRoute, RouteKind }
 
 export type RouteInput = {
   text: string
@@ -13,9 +12,6 @@ export type RouteInput = {
 }
 
 export type RouteEnv = { surfaces: number; isHosted: boolean; pending: PendingRoute | null }
-
-/** `text` is what goes on to the model: the typed text, less a bypass prefix. */
-export type Decision = { route: RouteKind | null; reason: string; text: string }
 
 const PLUGIN = 'reprompt'
 const TYPED = new Set(['composer', 'bridge', 'sdk'])
