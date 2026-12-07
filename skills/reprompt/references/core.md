@@ -10,7 +10,7 @@ Settings come, in order of precedence, from:
 
 1. what the user writes in the message for this run ("export it for Gemini",
    "don't ask, just decide", "in English");
-2. the settings block the host supplies, `<reprompt-settings>{JSON}</reprompt-settings>`,
+2. the settings the host supplies (on Claude Code, the mod's settings tool),
    or settings typed in chat earlier in this conversation
    ([chat-commands.md](chat-commands.md));
 3. the defaults below.

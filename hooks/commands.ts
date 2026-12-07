@@ -3,7 +3,8 @@ import type { Files, Loaded, Paths, Settings } from './config'
 import { lineDiff } from './diff'
 import { forProject, writeHistory } from './history'
 import type { Entry } from './history'
-import type { Decision, PendingRoute } from './route'
+import { iterateArgs } from './route'
+import type { Decision } from './route'
 
 export type Parsed =
   | { kind: 'optimize'; text: string | null } // null = the previous message
@@ -30,7 +31,8 @@ export type Ctx = {
 
 export type Outcome = {
   text: string
-  submit?: { text: string; pending: PendingRoute }
+  /** Run the skill's own command with these arguments instead of answering here. */
+  skill?: { args: string }
   loaded?: Loaded
   history?: Entry[]
 }
@@ -133,8 +135,6 @@ const excerpt = (text: string, size = 70) => {
 
 const REASONS: { [reason: string]: string } = {
   'routed:auto': 'routed to the RePrompt skill (Auto is on)',
-  'routed:manual': 'routed to the RePrompt skill by /reprompt',
-  'routed:iterate': 'routed to the RePrompt skill by /reprompt iterate',
   'auto-off': 'not routed: Auto is off (turn it on with the band or /reprompt auto on)',
   command: 'not routed: it is a slash command',
   meta: 'not routed: it is a system message, not typed by you',
@@ -162,18 +162,14 @@ export async function execute(p: Parsed, ctx: Ctx): Promise<Outcome> {
   const mine = forProject(ctx.history, ctx.project)
   switch (p.kind) {
     case 'optimize':
-      return p.text === null
-        ? {
-            text: 'RePrompt: optimizing your previous message…',
-            submit: { text: 'Optimize my previous message with RePrompt.', pending: { kind: 'manual', previous: true } },
-          }
-        : { text: 'RePrompt: optimizing your prompt…', submit: { text: p.text, pending: { kind: 'manual' } } }
+      // An empty argument tells the skill to work on the previous message.
+      return { text: '', skill: { args: p.text ?? '' } }
     case 'iterate': {
       const latest = mine[0]
       if (!latest) return { text: NO_HISTORY }
       return {
-        text: 'RePrompt: revising the last optimized prompt…',
-        submit: { text: p.feedback, pending: { kind: 'iterate', feedback: p.feedback, lastOptimized: latest.optimized } },
+        text: '',
+        skill: { args: iterateArgs(p.feedback, latest.optimized) },
       }
     }
     case 'set': {

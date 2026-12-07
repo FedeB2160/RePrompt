@@ -50,10 +50,11 @@ Check this before anything else:
 
 ## Settings
 
-Precedence: what the user writes in this message for this run > the
-`<reprompt-settings>{JSON}</reprompt-settings>` block (or settings typed in chat
-earlier in this conversation) > defaults. Without a settings block, use the
-defaults. Never read settings files yourself.
+Precedence: what the user writes in this message for this run > the settings
+the host supplies (on Claude Code, the mod's settings tool: see the host
+reference) or settings typed in chat earlier in this conversation > defaults.
+When the host supplies none, use the defaults. Never read settings files
+yourself.
 
 | Key | Default | Effect on the skill |
 |---|---|---|
@@ -144,9 +145,16 @@ Use the template below. Then ask for one choice:
 - **Cancel**: stop; do nothing with either version.
 
 With `direct` on, skip only this confirmation and go straight to step 6
-(questions in step 3 still happen). If the prompt was already at or above
-threshold and nothing substantial improves, say so in one line ("Your prompt is
-already clear; no changes worth making.") and go to step 6 with the original.
+(questions in step 3 still happen).
+
+**A prompt that is already good.** When the original reached the threshold
+before any question and scores 4 or more on every rubric criterion, do not
+rewrite it. Either say so in one line ("Your prompt is already clear; no
+changes worth making.") and go to step 6 with the original, or fix only what is
+actually wrong (an ambiguity, a contradiction, a missing output detail) with
+the smallest edit, keeping the user's wording and structure. Never add
+requirements, rules, categories or sections the user did not ask for: a longer
+prompt is not a better one.
 
 ### 6. Use
 
@@ -239,6 +247,7 @@ These thoughts mean stop and follow the flow:
 | "The user chose Edit; I'll redo the intake." | Ask what to change, revise, present again. Nothing more. |
 | "Export mode, but running it is quick." | Export never executes anything. |
 | "The original is fine, but I'll rewrite it to show value." | Say it is already good in one line and move on. |
+| "A complete prompt could still use more rules and edge cases." | Adding scope the user did not ask for changes their task. Fix only what is wrong, with the smallest edit. |
 | "A brand would make this visual look better." | Brand comes only from `brand` or from the user. |
 | "I'll ask the model to explain its reasoning step by step." | Do not ask current models to write out their reasoning. |
 | "I'll quickly check that external server for context." | Only servers listed in `mcp`, read-only. |

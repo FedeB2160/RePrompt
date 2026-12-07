@@ -22,10 +22,8 @@ const BAND = {
 /** The engine hands paths over absolute, with a drive letter on Windows. */
 const norm = (p: string) => p.split(String.fromCharCode(92)).join('/').replace(/^[A-Za-z]:/, '')
 
-type Sent = { text: string; context?: readonly string[] }
-
 /** Stands for the engine beneath the plugin: files in memory, one terminal attached. */
-function world(on: On, initial: Record<string, string> = {}, sent: Sent[] = []): Map<string, string> {
+function world(on: On, initial: Record<string, string> = {}): Map<string, string> {
   const files = new Map(Object.entries(initial))
   mock.env(on, { HOME: '/h' })
   mock.clock(on, { now: Date.UTC(2026, 11, 7, 9, 30) })
@@ -37,17 +35,12 @@ function world(on: On, initial: Record<string, string> = {}, sent: Sent[] = []):
     files.set(norm(e.path), e.text)
     return { value: undefined }
   })
-  on('command.register', () => ({ value: { command: 'reprompt' } }))
-  on('tool.register', () => ({ value: { tool: 'mcp__reprompt__record' } }) as never)
+  on('tool.register', (_, e) => ({ value: { tool: `mcp__reprompt__${e.name}` } }) as never)
   on('ui.toast', () => ({ value: undefined }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
-  on('prompt.submit', (_, e) => {
-    sent.push({ text: e.text, context: e.context })
-    return { text: e.text, context: e.context }
-  })
-  on('prompt.context', (_, e) => ({ blocks: e.blocks }))
-  on('skill.prompt', (_, e) => ({ text: e.text }))
-  on('turn.complete', (_, e) => ({ text: e.answer }))
+  on('prompt.submit', (_, e) => ({ text: e.text, context: e.context }))
+  // The skill's own command: what runs when the mod passes /reprompt on.
+  on('command.run', (_, e) => ({ text: `SKILL ${e.args}` }))
   return files
 }
 
@@ -55,6 +48,13 @@ const start = ($: Engine) =>
   $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
 
 const composer = { kind: 'composer' } as const
+
+/** A registered tool answers with text: the JSON it carries. */
+const parsed = (r: unknown) => {
+  const result = (r as { result?: unknown }).result
+  expect(typeof result).toBe('string')
+  return JSON.parse(result as string)
+}
 
 test('routed prompt keeps other context', async ($, on) => {
   world(on, { [GLOBAL]: '{ "version": 1, "auto": true }' })
@@ -78,35 +78,14 @@ test('"ok" passes untouched', async ($, on) => {
   expect(r.context).toEqual(['other'])
 })
 
-test('skill.prompt appends settings', async ($, on) => {
+test('settings tool answers the effective settings', async ($, on) => {
   world(on, { [GLOBAL]: '{ "version": 1, "threshold": 70 }' })
   await start($)
 
-  const r = await $.skill.prompt({ skill: 'reprompt:reprompt', pluginName: 'reprompt', text: 'BODY', frontmatter: {}, source: 'plugin' } as never)
+  const r = await $.tool.call({ tool: 'mcp__reprompt__settings' } as never)
 
-  expect(r.text.startsWith('BODY')).toBe(true)
-  expect(r.text).toContain('<reprompt-settings>')
-  expect(r.text).toContain('"threshold":70')
-})
-
-test('skill.prompt leaves other skills alone', async ($, on) => {
-  world(on)
-  await start($)
-
-  const r = await $.skill.prompt({ skill: 'commit', text: 'BODY', frontmatter: {}, source: 'plugin' } as never)
-
-  expect(r.text).toBe('BODY')
-})
-
-test('prompt.context adds the bootstrap block once', async ($, on) => {
-  world(on)
-  await start($)
-
-  const r = await $.prompt.context({ blocks: [{ name: 'currentDate', text: 'today' }] } as never)
-
-  expect(r.blocks.length).toBe(2)
-  expect(r.blocks.filter(b => b.name === 'reprompt').length).toBe(1)
-  expect(r.blocks[1]?.text).toContain('reprompt')
+  expect(parsed(r).settings.threshold).toBe(70)
+  expect(parsed(r).settings.direct).toBe(false)
 })
 
 test('record tool saves an entry', async ($, on) => {
@@ -123,7 +102,7 @@ test('record tool saves an entry', async ($, on) => {
     decision: 'run',
   } as never)
 
-  expect(JSON.stringify(r)).toContain('"saved":true')
+  expect(parsed(r).saved).toBe(true)
   const saved = JSON.parse(files.get(HISTORY)!)
   expect(saved.length).toBe(1)
   expect(saved[0].project).toBe('/repo')
@@ -136,7 +115,7 @@ test('record tool refuses a malformed entry', async ($, on) => {
 
   const r = await $.tool.call({ tool: 'mcp__reprompt__record', original: 'a' } as never)
 
-  expect(JSON.stringify(r)).toContain('"saved":false')
+  expect(parsed(r).saved).toBe(false)
   expect(files.has(HISTORY)).toBe(false)
 })
 
@@ -144,7 +123,7 @@ test('/reprompt status answers without a model turn', async ($, on) => {
   world(on)
   await start($)
 
-  const r = await $.command.run({ command: 'reprompt', args: 'status' } as never)
+  const r = await $.command.run({ command: 'reprompt:reprompt', args: 'status' } as never)
 
   expect(r.isTextDisplayOnly).toBe(true)
   expect(r.text).toContain('auto')
@@ -154,25 +133,39 @@ test('/reprompt auto on writes the global file', async ($, on) => {
   const files = world(on)
   await start($)
 
-  await $.command.run({ command: 'reprompt', args: 'auto on' } as never)
+  await $.command.run({ command: 'reprompt:reprompt', args: 'auto on' } as never)
 
   expect(JSON.parse(files.get(GLOBAL)!).auto).toBe(true)
 })
 
-test('/reprompt <text> submits it and routes it as manual even with Auto off', async ($, on) => {
-  const sent: Sent[] = []
-  world(on, {}, sent)
+test('/reprompt status answers without running the skill', async ($, on) => {
+  world(on)
   await start($)
 
-  const r = await $.command.run({ command: 'reprompt', args: 'make a landing page' } as never)
-  expect(r.isTextDisplayOnly).toBe(true)
-  expect(sent.length).toBe(0)
+  const r = await $.command.run({ command: 'reprompt:reprompt', args: 'status' } as never)
 
-  await $.turn.complete({ answer: '', reason: 'answer', durationMs: 1, isAborted: false, turnId: 't1' })
+  expect(r.text).not.toContain('SKILL')
+})
 
-  expect(sent.length).toBe(1)
-  expect(sent[0]?.text).toBe('make a landing page')
-  expect(sent[0]?.context?.[0]).toContain('mode="manual"')
+test('/reprompt <text> runs the skill on the text, even with Auto off', async ($, on) => {
+  world(on)
+  await start($)
+
+  const r = await $.command.run({ command: 'reprompt:reprompt', args: 'make a landing page' } as never)
+
+  expect(r.text).toBe('SKILL make a landing page')
+})
+
+test('/reprompt iterate hands the skill the last optimized prompt', async ($, on) => {
+  const last = [{ at: '2026-12-07T09:00:00.000Z', project: '/repo', original: 'o', optimized: 'THE LAST PROMPT', channel: 'text-chat', mode: 'run', coverage: 90, decision: 'run' }]
+  world(on, { [HISTORY]: JSON.stringify(last) })
+  await start($)
+
+  const r = await $.command.run({ command: 'reprompt:reprompt', args: 'iterate make it shorter' } as never)
+
+  expect(r.text).toContain('SKILL <reprompt-route mode="iterate">')
+  expect(r.text).toContain('THE LAST PROMPT')
+  expect(r.text).toContain('make it shorter')
 })
 
 for (const surface of ['terminal', 'desktop'] as const) {

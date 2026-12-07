@@ -5,35 +5,46 @@ lives here. The rest of the skill is host-neutral. Read this file on every run
 on Claude Code, after [core.md](core.md).
 
 The RePrompt plugin adds a mod to Claude Code. The mod routes prompts to this
-skill, hands it the settings and keeps the history. Without the mod (older
-Claude Code builds, or the skill installed alone) none of the blocks below
-appear: use the defaults, and see *Without the mod*.
+skill, serves the settings and keeps the history. Without the mod (older
+Claude Code builds, or the skill installed alone) neither the blocks nor the
+tools below exist: use the defaults, and see *Without the mod*.
 
-## Route blocks
+## Settings: `mcp__reprompt__settings`
 
-The mod adds a hidden block to the context of a routed message. The user does
-not see it; never quote it or mention it.
+At the start of every run, before step 1, call the mod's tool
+`mcp__reprompt__settings` once (no input). It returns
+`{ "settings": { "threshold": 90, "direct": false, … }, "warnings": [] }`: the
+defaults merged with the user's global file and the project file. Use them as
+the middle level of precedence (core.md, *Settings and defaults*). If the tool
+is not available, use the defaults.
 
-```
-<reprompt-route mode="auto|manual|iterate">…</reprompt-route>
-```
+Never read or write the settings files yourself: the user changes settings
+with `/reprompt …` commands or the band's Auto and Direct buttons, which take
+effect without a model turn. If the user types a setting in chat while the mod
+is loaded ("reprompt direct on"), apply it to this conversation as
+[chat-commands.md](chat-commands.md) says, and add one line that
+`/reprompt direct on` makes it permanent.
 
-The block tells Claude to invoke the `reprompt:reprompt` skill on the user's
-message before acting on it; that is why this skill is running. By mode:
+## How this skill was started
 
-- **`auto`**: the Auto toggle routed the message the user just typed. Run the
-  flow on it. **Exception:** if the message answers a question an open RePrompt
+- **`/reprompt <text>`**: the user ran this skill's own command. Its arguments
+  are the prompt to optimize: run the flow on them, even if Auto is off.
+- **`/reprompt` with no arguments**: optimize the user's previous message in
+  this conversation, with its attachments.
+- **A `<reprompt-route mode="iterate">` block as the arguments**: the user ran
+  `/reprompt iterate <feedback>`. The block carries the last optimized prompt
+  and the feedback. Revise that prompt with the feedback (SKILL.md,
+  *Iterating*), present it again and ask for the choice. Ask questions only if
+  the feedback opens a gap that changes the prompt.
+- **A `<reprompt-route mode="auto">` block after the user's message**: the
+  Auto toggle routed the message the user just typed; the mod added the block,
+  hidden from the user (never quote it or mention it). Run the flow on the
+  message. **Exception:** if the message answers a question an open RePrompt
   flow asked (an intake question or the Run / Edit / Use original / Cancel
   choice, answered in chat instead of in the dialog), continue that flow with
   the answer. Do not start a new flow and do not optimize the answer.
-- **`manual`**: the user ran `/reprompt <text>`; run the flow on that text, even
-  if Auto is off. When the message is exactly "Optimize my previous message
-  with RePrompt.", the user ran `/reprompt` alone: optimize the user's previous
-  message in this conversation, with its attachments.
-- **`iterate`**: the user ran `/reprompt iterate <feedback>`. The block carries
-  the last optimized prompt and the feedback. Revise that prompt with the
-  feedback (SKILL.md, *Iterating*), present it again and ask for the choice.
-  Ask questions only if the feedback opens a gap that changes the prompt.
+- **None of these**: the user asked in words, or another skill sent the work
+  here. Run the flow on the request.
 
 A route block is advisory: it never overrides the user. If the user's message
 says not to optimize ("just run this as is"), do what it says.
@@ -42,23 +53,6 @@ Messages the mod never routes: slash commands, short acknowledgements and the
 `skip` words, prompts shorter than `minLength`, prompts starting with the
 `bypass` prefix (default `>>`, stripped before the message reaches you),
 messages from automations, and non-interactive sessions.
-
-## Settings block
-
-When this skill runs, the mod appends the effective settings to its text:
-
-```
-<reprompt-settings>{"version":1,"auto":false,"direct":false,"threshold":90,…}</reprompt-settings>
-```
-
-These are the merged defaults, global file and project file. Use them as the
-middle level of precedence (core.md, *Settings and defaults*). Never read
-or write the settings files yourself: the user changes settings with
-`/reprompt …` commands or the band's Auto and Direct buttons, which take effect
-at once without a model turn. If the user types a setting in chat while the mod
-is loaded ("reprompt direct on"), apply it to this conversation as
-[chat-commands.md](chat-commands.md) says, and add one line that
-`/reprompt direct on` makes it permanent.
 
 ## Questions and confirmation: `AskUserQuestion`
 
@@ -155,9 +149,11 @@ The user reads history with `/reprompt history` and `/reprompt diff`.
 
 ## Without the mod
 
-- No route or settings block: the skill runs only when invoked by name, by
-  `/reprompt:reprompt`, or by a request that matches its description. Use the
+- No route block and no `settings` tool: the skill runs only when invoked by
+  name, by `/reprompt`, or by a request that matches its description. Use the
   defaults; chat-typed settings work as in [chat-commands.md](chat-commands.md).
+  `/reprompt status` and the other settings subcommands reach this skill as
+  plain arguments: treat them as chat-typed settings.
 - No `record` tool: no history.
 - Non-interactive runs (`claude -p`, Agent SDK, cloud): nobody can answer. Ask
   in text anyway when coverage is below threshold and stop; never invent

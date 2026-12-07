@@ -1,11 +1,11 @@
 import { expect, test } from 'claude-code/testing'
 
 import { DEFAULTS } from './config'
-import { BOOTSTRAP, decide, routeBlock, settingsBlock } from './route'
+import { decide, iterateArgs, routeBlock } from './route'
 import type { RouteEnv, RouteInput } from './route'
 
 const ON = { ...DEFAULTS, auto: true }
-const ENV: RouteEnv = { surfaces: 1, isHosted: false, pending: null }
+const ENV: RouteEnv = { surfaces: 1, isHosted: false }
 const typed = (text: string, extra: Partial<RouteInput> = {}): RouteInput => ({ text, origin: { kind: 'composer' }, ...extra })
 const CR = String.fromCharCode(13)
 const LF = String.fromCharCode(10)
@@ -90,44 +90,22 @@ test('hosted sessions and meta prompts are not routed', () => {
   expect(decide(typed(text, { isMeta: true }), ON, ENV).reason).toBe('meta')
 })
 
-test('manual and iterate from our own plugin route even with auto off', () => {
-  const origin = { kind: 'plugin', name: 'reprompt' }
-  const manual = decide({ text: 'ok', origin }, DEFAULTS, { ...ENV, surfaces: 0, pending: { kind: 'manual' } })
-  expect(manual.route).toBe('manual')
-  expect(manual.reason).toBe('routed:manual')
-  const iterate = decide({ text: 'shorter', origin }, DEFAULTS, { ...ENV, pending: { kind: 'iterate', feedback: 'shorter', lastOptimized: 'P' } })
-  expect(iterate.route).toBe('iterate')
-  expect(decide({ text: 'x', origin }, DEFAULTS, ENV).reason).toBe('origin:plugin')
+test('plugin prompts are never routed, ours included', () => {
+  expect(decide({ text: 'add a login form to the settings page', origin: { kind: 'plugin', name: 'reprompt' } }, ON, ENV).reason).toBe('origin:plugin')
 })
 
-test('routeBlock auto names the skill and the open-flow rule', () => {
-  const block = routeBlock('auto', null)
+test('routeBlock names the skill and the open-flow rule', () => {
+  const block = routeBlock()
   expect(block).toContain('<reprompt-route mode="auto">')
   expect(block).toContain('reprompt:reprompt')
   expect(block).toContain('</reprompt-route>')
   expect(block.toLowerCase()).toContain('continue')
 })
 
-test('routeBlock manual on the previous message says so', () => {
-  expect(routeBlock('manual', { kind: 'manual', previous: true }).toLowerCase()).toContain('previous message')
-  expect(routeBlock('manual', { kind: 'manual' })).toContain('mode="manual"')
-})
-
-test('routeBlock iterate carries feedback and last prompt', () => {
-  const block = routeBlock('iterate', { kind: 'iterate', feedback: 'make it shorter', lastOptimized: 'Write a haiku about rain.' })
-  expect(block).toContain('mode="iterate"')
-  expect(block).toContain('make it shorter')
-  expect(block).toContain('Write a haiku about rain.')
-})
-
-test('settingsBlock round-trips', () => {
-  const block = settingsBlock(ON)
-  const json = block.replace('<reprompt-settings>', '').replace('</reprompt-settings>', '')
-  expect(JSON.parse(json)).toEqual(ON)
-})
-
-test('the bootstrap is short and names the skill', () => {
-  expect(BOOTSTRAP.split(/\s+/).length).toBeLessThan(150)
-  expect(BOOTSTRAP).toContain('reprompt:reprompt')
-  expect(BOOTSTRAP).toContain('<reprompt-route>')
+test('iterateArgs carries feedback and the last prompt', () => {
+  const args = iterateArgs('make it shorter', 'Write a haiku about rain.')
+  expect(args).toContain('<reprompt-route mode="iterate">')
+  const NL = String.fromCharCode(10)
+  expect(args).toContain(['<feedback>', 'make it shorter', '</feedback>'].join(NL))
+  expect(args).toContain(['<last-optimized>', 'Write a haiku about rain.', '</last-optimized>'].join(NL))
 })

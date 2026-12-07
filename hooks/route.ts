@@ -1,8 +1,8 @@
 import type { Settings } from './config'
 
-import type { Decision, PendingRoute, RouteKind } from '../types'
+import type { Decision, RouteKind } from '../types'
 
-export type { Decision, PendingRoute, RouteKind }
+export type { Decision, RouteKind }
 
 export type RouteInput = {
   text: string
@@ -11,9 +11,8 @@ export type RouteInput = {
   origin: { kind: string; name?: string }
 }
 
-export type RouteEnv = { surfaces: number; isHosted: boolean; pending: PendingRoute | null }
+export type RouteEnv = { surfaces: number; isHosted: boolean }
 
-const PLUGIN = 'reprompt'
 const TYPED = new Set(['composer', 'bridge', 'sdk'])
 
 const skip = (text: string, reason: string): Decision => ({ route: null, reason, text })
@@ -22,11 +21,7 @@ const skip = (text: string, reason: string): Decision => ({ route: null, reason,
 export function decide(input: RouteInput, s: Settings, env: RouteEnv): Decision {
   const { text, origin } = input
 
-  if (origin.kind === 'plugin') {
-    // Our own /reprompt submissions run even with Auto off: the person asked for them.
-    if (origin.name === PLUGIN && env.pending) return { route: env.pending.kind, reason: `routed:${env.pending.kind}`, text }
-    return skip(text, 'origin:plugin')
-  }
+  // A plugin's prompt is never routed, ours included: /reprompt runs the skill through its own command.
   if (!TYPED.has(origin.kind)) return skip(text, `origin:${origin.kind}`)
   if (env.isHosted) return skip(text, 'hosted')
   if (env.surfaces === 0) return skip(text, 'no-surface')
@@ -50,39 +45,27 @@ const OPEN_FLOW =
   'If the message answers a question RePrompt asked earlier in this conversation, continue that flow instead of starting a new one.'
 
 /** The hidden context that sends a routed prompt to the skill. */
-export function routeBlock(kind: RouteKind, pending: PendingRoute | null): string {
-  const body =
-    kind === 'auto'
-      ? [
-          "RePrompt Auto is on. Before acting on the user's message above, invoke the reprompt:reprompt skill on it and follow the skill.",
-          OPEN_FLOW,
-          'If the message is not a request (an acknowledgement, an answer to your own question), act on it normally.',
-        ]
-      : kind === 'manual'
-        ? [
-            pending?.previous
-              ? "The user ran /reprompt: invoke the reprompt:reprompt skill on the user's previous message (the one before this) and follow the skill."
-              : "The user ran /reprompt: invoke the reprompt:reprompt skill on the user's message above and follow the skill.",
-            OPEN_FLOW,
-          ]
-        : [
-            'The user ran /reprompt iterate: invoke the reprompt:reprompt skill to revise the last optimized prompt with this feedback, then present it again.',
-            `<last-optimized>\n${pending?.lastOptimized ?? ''}\n</last-optimized>`,
-            `<feedback>\n${pending?.feedback ?? ''}\n</feedback>`,
-          ]
-  return `<reprompt-route mode="${kind}">\n${body.join('\n')}\n</reprompt-route>`
+export function routeBlock(): string {
+  return [
+    '<reprompt-route mode="auto">',
+    "RePrompt Auto is on. Before acting on the user's message above, invoke the reprompt:reprompt skill on it and follow the skill.",
+    OPEN_FLOW,
+    'If the message is not a request (an acknowledgement, an answer to your own question), act on it normally.',
+    '</reprompt-route>',
+  ].join('\n')
 }
 
-/** The effective settings, appended to the skill's text when it runs. */
-export function settingsBlock(s: Settings): string {
-  return `<reprompt-settings>${JSON.stringify(s)}</reprompt-settings>`
+/** What /reprompt iterate hands the skill: the last optimized prompt and the feedback on it. */
+export function iterateArgs(feedback: string, lastOptimized: string): string {
+  return [
+    '<reprompt-route mode="iterate">',
+    'Revise the last optimized prompt with this feedback, then present it again.',
+    '<last-optimized>',
+    lastOptimized,
+    '</last-optimized>',
+    '<feedback>',
+    feedback,
+    '</feedback>',
+    '</reprompt-route>',
+  ].join('\n')
 }
-
-/** Sent once per conversation and again after each compaction. */
-export const BOOTSTRAP = [
-  "RePrompt is installed: it optimizes the user's prompts with the reprompt:reprompt skill.",
-  '- A <reprompt-route> block after a user message means RePrompt routed that message: do what the block says.',
-  '- When the user asks in words to optimize, rewrite or improve a prompt, or to prepare a prompt for another AI, use the reprompt:reprompt skill.',
-  '- The skill receives its settings in a <reprompt-settings> block. The user changes them with /reprompt; the band above the prompt shows the Auto and Direct toggles.',
-  '- Never rewrite a message that answers a question already in progress.',
-].join('\n')

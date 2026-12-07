@@ -91,7 +91,7 @@ test('empty history', async () => {
   for (const p of [parse('diff'), parse('iterate shorter'), parse('history')]) {
     const out = await execute(p, ctx())
     expect(out.text).toContain('No RePrompt history')
-    expect(out.submit).toBe(undefined)
+    expect(out.skill).toBe(undefined)
   }
 })
 
@@ -127,21 +127,18 @@ test('mcp allow then deny updates the list without duplicates', async () => {
   expect(out.text).toContain('linear')
 })
 
-test('optimize returns a submit with pending manual', async () => {
-  const withText = await execute(parse('fix the login form'), ctx())
-  expect(withText.submit).toEqual({ text: 'fix the login form', pending: { kind: 'manual' } })
-  const previous = await execute(parse(''), ctx())
-  expect(previous.submit?.pending).toEqual({ kind: 'manual', previous: true })
-  expect(previous.submit?.text.length).toBeGreaterThan(0)
+test('optimize hands the text, or nothing for the previous message, to the skill', async () => {
+  expect((await execute(parse('fix the login form'), ctx())).skill).toEqual({ args: 'fix the login form' })
+  expect((await execute(parse(''), ctx())).skill).toEqual({ args: '' })
 })
 
-test('iterate returns pending iterate with the newest optimized prompt of this project', async () => {
+test('iterate hands the skill the newest optimized prompt of this project', async () => {
   const history = [entry('/other', 9), entry('/repo', 2), entry('/repo', 1)]
   const out = await execute(parse('iterate make it shorter'), ctx({ history }))
-  expect(out.submit).toEqual({
-    text: 'make it shorter',
-    pending: { kind: 'iterate', feedback: 'make it shorter', lastOptimized: 'opt 2' },
-  })
+  expect(out.skill?.args).toContain('mode="iterate"')
+  expect(out.skill?.args).toContain('make it shorter')
+  expect(out.skill?.args).toContain('opt 2')
+  expect(out.skill?.args).not.toContain('opt 9')
 })
 
 test('history lists this project only, and clear keeps other projects', async () => {

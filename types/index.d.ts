@@ -29,10 +29,7 @@ export type Loaded = {
   warnings: string[]
 }
 
-export type RouteKind = 'auto' | 'manual' | 'iterate'
-
-/** What a /reprompt command asked for, read by the next prompt it submits. */
-export type PendingRoute = { kind: 'manual' | 'iterate'; feedback?: string; lastOptimized?: string; previous?: boolean }
+export type RouteKind = 'auto'
 
 /** `text` is what goes on to the model: the typed text, less a bypass prefix. */
 export type Decision = { route: RouteKind | null; reason: string; text: string }
@@ -44,10 +41,6 @@ declare module 'claude-code' {
       settings: Loaded | null
       /** The last routing decision, for /reprompt diagnose. */
       decision: Decision | null
-      /** A /reprompt submission waiting for its own prompt.submit. */
-      pending: PendingRoute | null
-      /** A /reprompt prompt waiting for the end of the command's turn. */
-      outbox: string | null
     }
   }
 }
