@@ -1,0 +1,164 @@
+# Host: Claude Code
+
+Everything specific to Claude Code (CLI, desktop app Code tab, IDE extensions)
+lives here. The rest of the skill is host-neutral. Read this file on every run
+on Claude Code, after [core.md](core.md).
+
+The RePrompt plugin adds a mod to Claude Code. The mod routes prompts to this
+skill, hands it the settings and keeps the history. Without the mod (older
+Claude Code builds, or the skill installed alone) none of the blocks below
+appear: use the defaults, and see *Without the mod*.
+
+## Route blocks
+
+The mod adds a hidden block to the context of a routed message. The user does
+not see it; never quote it or mention it.
+
+```
+<reprompt-route mode="auto|manual|iterate">…</reprompt-route>
+```
+
+The block tells Claude to invoke the `reprompt:reprompt` skill on the user's
+message before acting on it; that is why this skill is running. By mode:
+
+- **`auto`**: the Auto toggle routed the message the user just typed. Run the
+  flow on it. **Exception:** if the message answers a question an open RePrompt
+  flow asked (an intake question or the Run / Edit / Use original / Cancel
+  choice, answered in chat instead of in the dialog), continue that flow with
+  the answer. Do not start a new flow and do not optimize the answer.
+- **`manual`**: the user ran `/reprompt <text>`; run the flow on that text, even
+  if Auto is off. When the message is exactly "Optimize my previous message
+  with RePrompt.", the user ran `/reprompt` alone: optimize the user's previous
+  message in this conversation, with its attachments.
+- **`iterate`**: the user ran `/reprompt iterate <feedback>`. The block carries
+  the last optimized prompt and the feedback. Revise that prompt with the
+  feedback (SKILL.md, *Iterating*), present it again and ask for the choice.
+  Ask questions only if the feedback opens a gap that changes the prompt.
+
+A route block is advisory: it never overrides the user. If the user's message
+says not to optimize ("just run this as is"), do what it says.
+
+Messages the mod never routes: slash commands, short acknowledgements and the
+`skip` words, prompts shorter than `minLength`, prompts starting with the
+`bypass` prefix (default `>>`, stripped before the message reaches you),
+messages from automations, and non-interactive sessions.
+
+## Settings block
+
+When this skill runs, the mod appends the effective settings to its text:
+
+```
+<reprompt-settings>{"version":1,"auto":false,"direct":false,"threshold":90,…}</reprompt-settings>
+```
+
+These are the merged defaults, global file and project file. Use them as the
+middle level of precedence (core.md, *Settings and defaults*). Never read
+or write the settings files yourself: the user changes settings with
+`/reprompt …` commands or the band's Auto and Direct buttons, which take effect
+at once without a model turn. If the user types a setting in chat while the mod
+is loaded ("reprompt direct on"), apply it to this conversation as
+[chat-commands.md](chat-commands.md) says, and add one line that
+`/reprompt direct on` makes it permanent.
+
+## Questions and confirmation: `AskUserQuestion`
+
+Use the `AskUserQuestion` tool for intake questions and for the final choice.
+
+**Intake round.** One call with up to 3 questions (the tool takes 1–4; RePrompt
+uses at most 3). Each question:
+
+- stands on its own: the user may see only the dialog, so name what you ask
+  about inside the question itself;
+- has 2–4 options; your proposed default is the first option, with
+  "(Recommended)" at the end of its label;
+- has a short `header` (at most 12 characters, e.g. "Audience", "Format");
+- needs no "Other" option: the tool adds one for free text.
+
+When the goal itself is unknown, ask that open question in text instead (no
+options) and end your turn.
+
+**Final choice.** First write the presentation (SKILL.md, *Presentation
+template*) in your message. Then one call with one question, header
+"RePrompt", and exactly these options in this order:
+
+| Label | Description | Preview |
+|---|---|---|
+| Run (Recommended) | Use the optimized prompt now. | the optimized prompt |
+| Edit | Tell me what to change; I revise and show it again. | — |
+| Use original | Go on with your original text, unchanged. | the original text |
+| Cancel | Stop here; nothing runs. | — |
+
+In export mode the first label is "Done (Recommended)" with the description
+"Keep the block for copying; nothing runs." With `direct` on, skip this call.
+
+**No question tool.** If the tool is not available, or the call fails, ask the
+same questions in text (numbered, with defaults) and end your turn. The user's
+reply then arrives as a new message, usually with an `auto` route block: it
+answers your open flow, so continue it.
+
+## Context sources
+
+Before asking, read what Claude Code already gives you:
+
+- the conversation, attached files, the IDE selection and open files;
+- `CLAUDE.md` files and project memory already in context;
+- the repository: explore read-only (search and read files, `git status`,
+  `git log`) to find the files, conventions and tests the prompt should name;
+- MCP servers: **only** those whose names are listed in settings `mcp`, and
+  only read-only tools of those servers. With `mcp: []`, use no MCP server for
+  context, even if connected. Never use MCP tools that send, write or change
+  anything during intake.
+
+Do not edit files, run builds or start work before the user's choice.
+
+## History: `mcp__reprompt__record`
+
+Once the decision is known, call the mod's tool `mcp__reprompt__record` once
+with:
+
+```json
+{
+  "original": "<the user's text, as typed>",
+  "optimized": "<the final optimized prompt, as presented>",
+  "channel": "<channel file name without .md, e.g. text-chat>",
+  "mode": "run | export",
+  "coverage": 0-100,
+  "decision": "run | export | original | cancel"
+}
+```
+
+- `coverage`: your last estimate, as an integer.
+- `decision`: `run` for Run (or `direct` on), `export` for Done in export
+  mode, `original` for Use original, `cancel` for Cancel. Edit is not a
+  decision: record only the final outcome.
+- When the prompt was already good and you changed nothing, `optimized` equals
+  `original` and `decision` is `original`.
+- Call it before starting long work. It answers without a permission prompt.
+- A result with `saved: false` names the problem: fix the input once and call
+  again; if it fails again, mention it in one line and go on.
+- If the tool does not exist (no mod), skip this step silently. If the user asks
+  for history, say it needs the RePrompt mod.
+
+The user reads history with `/reprompt history` and `/reprompt diff`.
+
+## Using the prompt
+
+- **Run** acts on the chosen prompt in the same turn, as if the user had typed
+  it. Never submit it again, never call `/reprompt` yourself.
+- In plan mode, Run means planning the chosen prompt, not executing it.
+- **Superpowers.** When `superpowers` is on and these skills appear in the
+  available skills list, invoke them with the Skill tool as
+  [superpowers-handoff.md](superpowers-handoff.md) says:
+  `superpowers:brainstorming`, `superpowers:writing-plans`,
+  `superpowers:systematic-debugging`.
+- **Export** writes nothing to disk unless the user asks for a file.
+
+## Without the mod
+
+- No route or settings block: the skill runs only when invoked by name, by
+  `/reprompt:reprompt`, or by a request that matches its description. Use the
+  defaults; chat-typed settings work as in [chat-commands.md](chat-commands.md).
+- No `record` tool: no history.
+- Non-interactive runs (`claude -p`, Agent SDK, cloud): nobody can answer. Ask
+  in text anyway when coverage is below threshold and stop; never invent
+  answers on the user's behalf.
