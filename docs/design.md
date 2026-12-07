@@ -85,7 +85,7 @@ The skill is written in English and talks to the user in the user's language.
 
 Final filter: if the message answers a question already in progress, the skill lets it through without rewriting.
 
-Settings precedence: settings the user writes in the message for this run > the `<reprompt-settings>` block > defaults. Without a settings block (Claude Desktop chat, claude.ai) the skill uses the defaults and accepts settings commands typed in chat (`chat-commands.md`).
+Settings precedence: settings the user writes in the message for this run > the settings the host supplies (on Claude Code, the mod's `settings` tool) > settings typed in chat earlier > defaults. Without a host that supplies settings (Claude Desktop chat, claude.ai) the skill uses the defaults and accepts settings commands typed in chat (`chat-commands.md`).
 
 Kept from prompt-builder: target-model adaptation; never ask the model to write out its reasoning; depth via effort; explicit exceptions instead of absolute "never"; cleanup of prompts written for older models; channel orchestration (max 2 hops, never back to a channel already in the chain).
 
@@ -93,26 +93,26 @@ Constraints: frontmatter `description` < 1024 characters and about triggers only
 
 ## 5. Prompt routing (mod)
 
-**Chosen mechanism: hidden context on `prompt.submit` + settings through `skill.prompt` + bootstrap through `prompt.context`.**
+**Chosen mechanism: hidden context on `prompt.submit` for Auto, the skill's own `/reprompt` command for manual runs, settings through a read-only tool.**
 
-- **Route**: with Auto on and a prompt that passes the filters (§6), the `prompt.submit` hook calls `next({ ...e, context: [...(e.context ?? []), routeBlock] })`. The user's text on screen is unchanged; the model reads the block:
+- **Auto route**: with Auto on and a prompt that passes the filters (§6), the `prompt.submit` hook calls `next({ ...e, context: [...(e.context ?? []), routeBlock()] })`. The user's text on screen is unchanged; the model reads the block:
   `<reprompt-route mode="auto">Before acting on the user's message above, invoke the reprompt:reprompt skill on it. …</reprompt-route>`
-  Modes: `auto`, `manual` (from `/reprompt`), `iterate` (from `/reprompt iterate`, carries the last optimized prompt and the feedback).
-- **Settings**: a `skill.prompt` hook on the plugin's skill appends `<reprompt-settings>{effective JSON}</reprompt-settings>` to the skill text. The skill gets fresh settings exactly when it runs; normal turns pay nothing; the skill never reads the file.
-- **Bootstrap**: a `prompt.context` hook adds a named block `reprompt` (~120 words, in the spirit of using-superpowers): what RePrompt is, how to treat route blocks, how to recognise spoken requests ("optimize this prompt"). The engine sends a custom block once and again after every compaction.
+- **Manual run**: the plugin skill holds `/reprompt`. A `command.run` hook on `reprompt:reprompt` answers settings subcommands itself (display-only text, no model turn) and passes `/reprompt <text>`, bare `/reprompt` and `/reprompt iterate <feedback>` on to the skill with `next({ ...e, args })`. For iterate the arguments are a `<reprompt-route mode="iterate">` block with the last optimized prompt and the feedback.
+- **Settings**: the mod registers a read-only tool `settings` (`mcp__reprompt__settings`), served in a `tool.call` hook. The skill calls it once before step 1 and gets `{ settings, warnings }` from the files as they are now.
 
-Rejected:
+Rejected (some found in a live session, after the first design):
 - *Rewriting `text`*: the user would see a changed prompt, and text rewritten into `/command` is not run as a command.
-- *Only `skill.prompt`*: it fires only once the skill already runs; it cannot route.
-- *`$.prompt.submit` from inside `prompt.submit`*: rejected while the turn waits on the hook, and a loop risk.
+- *`$.command.register('reprompt')`*: refused, the skill already holds `/reprompt`.
+- *`skill.prompt` and `prompt.context` hooks* (settings block, bootstrap block): the built-in security plugin passes over them, so they never reach the model.
+- *`$.prompt.submit` from `command.run` or `prompt.submit`*: refused while the turn waits on the hook, and a loop risk.
 
-Risk: the route block is advisory; the model may skip it. Mitigated by firm wording and eval cases that check the skill call.
+Risk: the route block is advisory; the model may skip it. Mitigated by firm wording and an eval case that checks the skill call.
 
 ## 6. Filters (`route.ts`)
 
-Pure function `decide(input, config, env) → { route: 'auto' | 'manual' | 'iterate' | null, reason }`.
+Pure function `decide(input, config, env) → { route: 'auto' | null, reason, text }`.
 
-Origin allowlist: `composer`, `bridge`; `sdk` only when a surface is attached (desktop app); `plugin` named `reprompt` → `manual`/`iterate` (also with Auto off). Everything else is not routed.
+Origin allowlist: `composer`, `bridge`; `sdk` only when a surface is attached (desktop app). Everything else, prompts sent by plugins included, is not routed.
 
 Also not routed: Auto off; `e.command` set or text starting with `/`; `e.isMeta`; no attached surface or `isHosted`; trimmed text shorter than `minLength`; text equal (case-insensitive, trimmed, trailing punctuation ignored) to a `skip` word; text starting with the `bypass` prefix (default `>>`, stripped before the prompt goes on).
 
@@ -182,13 +182,12 @@ No permission manifest exists for mods; the mod limits itself to these `$` names
 | Namespace | Why |
 |---|---|
 | `$.ui` | band, toasts |
-| `$.command` | `/reprompt` |
 | `$.fs` | only the global config, the project config, the history file |
 | `$.env` | `HOME`, `USERPROFILE`, `CLAUDE_CONFIG_DIR` to locate the config folder |
 | `$.session` | project root, attached surfaces, hosted flag |
 | `$.state` | session atoms (band state, last decision) |
-| `$.prompt` | `submit` for `/reprompt <text>` and `/reprompt iterate` |
-| `$.tool` | the `record` tool only |
+| `$.tool` | the `record` and `settings` tools only |
+| `$.clock` | history timestamps |
 
 Never `$.http`, `$.process`, `$.model`, `$.store`.
 
@@ -208,14 +207,14 @@ Buttons show state in their label, `variant="primary"` when on, `hotkey` `a` and
 
 ## 11. Commands (`/reprompt`)
 
-All answer immediately with `{ text, isTextDisplayOnly: true }` unless they start a turn.
+Settings subcommands answer with `{ text, isTextDisplayOnly: true }`, without a model turn. Typed while a turn runs, they wait for it to end like any slash command.
 
 | Command | Effect |
 |---|---|
-| `/reprompt <text>` | `$.prompt.submit({ text, asUser: true, consent })`, routed `manual` |
-| `/reprompt` | submits "Optimize my previous message with RePrompt." routed `manual`, so the previous message stays in context with its attachments |
+| `/reprompt <text>` | passed on to the skill with `<text>` as its arguments |
+| `/reprompt` | the skill runs with no arguments and optimizes the previous message, which stays in context with its attachments |
 | `/reprompt -- <text>` | same as `<text>`, for text starting with a subcommand word |
-| `/reprompt iterate <feedback>` | routed `iterate` with the last optimized prompt |
+| `/reprompt iterate <feedback>` | the skill runs with an iterate block: the last optimized prompt and the feedback |
 | `/reprompt auto on\|off`, `direct on\|off` | same as the buttons |
 | `/reprompt threshold <50-100>`, `rounds <1-10>`, `minlength <n>` | numeric settings |
 | `/reprompt brand <skill>\|off` | brand skill |

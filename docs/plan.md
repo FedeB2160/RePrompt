@@ -4,7 +4,7 @@
 
 **Goal:** Ship RePrompt: a portable `reprompt` skill, a Claude Code mod (band, routing, settings, history) and `/reprompt` commands, ready for GitHub as `FedeB2160/reprompt`.
 
-**Architecture:** The skill holds the whole prompt-optimization method in host-neutral Markdown; `host-claude-code.md` and the mod in `hooks/` hold everything Claude-specific. The mod routes prompts by adding hidden context on `prompt.submit`, hands settings to the skill through `skill.prompt`, and keeps a bootstrap block through `prompt.context`. Pure logic (config, filters, command parsing, diff, history) lives in small modules tested directly; `register.tsx` only wires events.
+**Architecture:** The skill holds the whole prompt-optimization method in host-neutral Markdown; `host-claude-code.md` and the mod in `hooks/` hold everything Claude-specific. The mod routes prompts by adding hidden context on `prompt.submit`, answers `/reprompt` subcommands at `command.run` on the skill's own command, and hands settings to the skill through a read-only `settings` tool. (Task 6 was reworked after a live session; see the ledger rulings and design §5.) Pure logic (config, filters, command parsing, diff, history) lives in small modules tested directly; `register.tsx` only wires events.
 
 **Tech Stack:** TypeScript hooks module for Claude Code ≥ 2.1.335 (no Node, no DOM, no dependencies), `claude-code/testing` kit, `claude plugin test|validate|eval`, Markdown skill.
 
@@ -171,6 +171,8 @@ export const HELP: string
 
 ### Task 6: Band and event wiring (`hooks/band.tsx`, `hooks/register.tsx`)
 
+> **Superseded in part.** A live session showed that `$.command.register('reprompt')` is refused (the skill holds `/reprompt`), that the built-in security plugin passes over `skill.prompt` and `prompt.context`, and that tool results must be text. The wiring below is kept as the original plan; the code follows design §5 and the ledger.
+
 **Interfaces — Consumes:** all above. State atoms (plugin `reprompt`): `settings: Loaded`, `decision: Decision | null`, `pending: PendingRoute | null`.
 
 Wiring in `register.tsx`:
@@ -219,7 +221,7 @@ Rules: English; same structure (key questions, template, levers, examples); comp
 
 ### Task 9: Evals (`evals/`)
 
-Format: `evals/<case>/prompt.md` (frontmatter `name`, `tags`, `runs: 3`, `max_turns`, `allowed_tools: [Read, Glob, Grep, Skill]`, `plugins: ["../.."]` if the target is not auto-detected) + `graders/*.md` (`type: llm` with criteria, `type: regex`, `type: tool_used` with `tool: Skill` and `input_match`). Case settings go in the prompt as `<reprompt-settings>{…}</reprompt-settings>` where needed.
+Format: `evals/<case>/prompt.md` (frontmatter `name`, `tags`, `runs: 3`, `max_turns`, `allowed_tools: [Read, Glob, Grep, Skill]`, `plugins: ["../.."]` if the target is not auto-detected) + `graders/*.md` (`type: llm` with criteria, `type: regex`, `type: tool_used` with `tool: Skill` and `input_match`). Case settings go in the prompt in words ("RePrompt settings for this run: direct on.") where needed.
 
 Cases (≥ 12): `vague-coding` (coverage line, ≤ 3 questions with defaults, no final block), `complete-prompt` (says it is already good or makes minimal changes, no question round), `export-midjourney` (English prompt, MJ parameters, nothing executed), `system-prompt` (scope incl. non-topics, escalation), `direct-on` (no confirmation question), `decide-for-me` ("decidi tu" → assumptions declared, prompt delivered), `bug-handoff` (Skill `systematic-debugging` called after confirmation-free run with direct on), `threshold-70` (~75% coverage prompt → no questions), `visual-no-brand` (no brand named, mentions brand only if settings has one), `iterate-feedback` (route block iterate → revised prompt reflects feedback), `chat-commands` ("reprompt direct on" without mod → acknowledges, applies for the conversation), `rounds-limit` (rounds 1 → stops asking after one round and assumes), `route-block-triggers-skill` (route block auto in prompt → `tool_used: Skill` `reprompt`).
 
