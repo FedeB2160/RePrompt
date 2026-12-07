@@ -1,0 +1,16 @@
+# Build output
+dist/
+
+# Types the engine writes when it loads the mod
+.claude-plugin/types/
+
+# Eval results
+evals/**/results/
+
+# Local working notes, not part of the project
+prompt-reprompt-scaffold.md
+
+# Executor scratch
+.superpowers/
+
+node_modules/

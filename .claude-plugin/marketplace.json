@@ -1,0 +1,17 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "reprompt",
+  "description": "RePrompt: optimize your prompt before Claude uses it.",
+  "owner": {
+    "name": "FedeB2160",
+    "url": "https://github.com/FedeB2160"
+  },
+  "plugins": [
+    {
+      "name": "reprompt",
+      "description": "Refactor your prompt before Claude acts on it, with Auto and Direct toggles and /reprompt commands.",
+      "source": "./",
+      "category": "productivity"
+    }
+  ]
+}

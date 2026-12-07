@@ -1,0 +1,16 @@
+{
+  "name": "reprompt",
+  "version": "0.1.0",
+  "description": "Refactor your prompt before Claude acts on it: asks only what it cannot infer, shows the optimized prompt and runs it on your confirmation. Band with Auto and Direct toggles, /reprompt commands.",
+  "author": {
+    "name": "FedeB2160",
+    "url": "https://github.com/FedeB2160"
+  },
+  "homepage": "https://github.com/FedeB2160/reprompt",
+  "repository": "https://github.com/FedeB2160/reprompt",
+  "license": "MIT",
+  "keywords": ["prompt", "prompt-engineering", "prompt-optimizer", "skill", "mod"],
+  "engines": {
+    "claude-code": ">=2.1.335"
+  }
+}
