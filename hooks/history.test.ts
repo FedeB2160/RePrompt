@@ -1,0 +1,79 @@
+import { expect, test } from 'claude-code/testing'
+
+import { lineDiff } from './diff'
+import { addEntry, forProject, readHistory, validEntry, writeHistory } from './history'
+import type { Entry } from './history'
+import { memoryFiles } from './testing'
+
+const LF = String.fromCharCode(10)
+const lines = (...l: string[]) => l.join(LF)
+
+test('identical texts diff to unchanged lines only', () => {
+  expect(lineDiff(lines('a', 'b'), lines('a', 'b'))).toBe(lines('  a', '  b'))
+})
+
+test('one changed line shows one removal and one addition', () => {
+  expect(lineDiff(lines('a', 'b', 'c'), lines('a', 'B', 'c'))).toBe(lines('  a', '- b', '+ B', '  c'))
+})
+
+test('an empty original diffs to additions only', () => {
+  expect(lineDiff('', lines('x', 'y'))).toBe(lines('+ x', '+ y'))
+})
+
+test('diff treats CRLF like LF', () => {
+  expect(lineDiff('a' + String.fromCharCode(13) + LF + 'b', lines('a', 'b'))).toBe(lines('  a', '  b'))
+})
+
+const entry = (project: string, n: number): Entry => ({
+  at: `2026-12-07T10:${String(n).padStart(2, '0')}:00Z`,
+  project,
+  original: `original ${n}`,
+  optimized: `optimized ${n}`,
+  channel: 'text-chat',
+  mode: 'run',
+  coverage: 90,
+  decision: 'run',
+})
+
+test('trims per project', () => {
+  let all: Entry[] = []
+  for (let n = 0; n < 3; n++) all = addEntry(all, entry('P2', n), 50)
+  for (let n = 0; n < 55; n++) all = addEntry(all, entry('P1', n), 50)
+  expect(forProject(all, 'P1').length).toBe(50)
+  expect(forProject(all, 'P2').length).toBe(3)
+  expect(forProject(all, 'P1')[0]?.original).toBe('original 54') // newest first
+  expect(forProject(all, 'P2')[0]?.original).toBe('original 2')
+})
+
+test('history size zero keeps nothing for that project', () => {
+  expect(addEntry([entry('P2', 1)], entry('P1', 1), 0)).toEqual([entry('P2', 1)])
+})
+
+test('validEntry accepts a complete record', () => {
+  const input = { original: 'a', optimized: 'b', channel: 'coding', mode: 'export', coverage: 100, decision: 'original' }
+  expect(validEntry(input)).toEqual(input)
+})
+
+test('validEntry rejects incomplete or wrong records', () => {
+  const ok = { original: 'a', optimized: 'b', channel: 'coding', mode: 'run', coverage: 90, decision: 'run' }
+  expect(typeof validEntry({ ...ok, optimized: '' })).toBe('string')
+  expect(typeof validEntry({ ...ok, coverage: 101 })).toBe('string')
+  expect(typeof validEntry({ ...ok, coverage: -1 })).toBe('string')
+  expect(typeof validEntry({ ...ok, decision: 'maybe' })).toBe('string')
+  expect(typeof validEntry({ ...ok, mode: 'auto' })).toBe('string')
+  expect(typeof validEntry(null)).toBe('string')
+})
+
+test('readHistory of a missing or broken file is empty', async () => {
+  expect(await readHistory(memoryFiles(), '/h.json')).toEqual([])
+  expect(await readHistory(memoryFiles({ '/h.json': '{' }), '/h.json')).toEqual([])
+  expect(await readHistory(memoryFiles({ '/h.json': '{"a":1}' }), '/h.json')).toEqual([])
+})
+
+test('writeHistory and readHistory round-trip, dropping malformed entries', async () => {
+  const files = memoryFiles()
+  await writeHistory(files, '/h.json', [entry('P1', 1)])
+  expect(await readHistory(files, '/h.json')).toEqual([entry('P1', 1)])
+  files.data['/h.json'] = JSON.stringify([entry('P1', 2), { junk: true }, 7])
+  expect(await readHistory(files, '/h.json')).toEqual([entry('P1', 2)])
+})

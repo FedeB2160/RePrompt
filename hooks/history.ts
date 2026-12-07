@@ -1,0 +1,74 @@
+import { parseJson } from './config'
+import type { Files } from './config'
+
+export type Entry = {
+  at: string
+  project: string
+  original: string
+  optimized: string
+  channel: string
+  mode: 'run' | 'export'
+  coverage: number
+  decision: 'run' | 'export' | 'original' | 'cancel'
+}
+
+export type RecordInput = Omit<Entry, 'at' | 'project'>
+
+const MODES = ['run', 'export']
+const DECISIONS = ['run', 'export', 'original', 'cancel']
+
+/** Input schema of the `record` tool the skill calls at the end of its flow. */
+export const RECORD_SCHEMA: { [key: string]: unknown } = {
+  type: 'object',
+  properties: {
+    original: { type: 'string', description: "The user's prompt as they wrote it." },
+    optimized: { type: 'string', description: 'The optimized prompt as presented.' },
+    channel: { type: 'string', description: 'The channel used, e.g. text-chat, coding, image.' },
+    mode: { type: 'string', enum: MODES, description: 'run = executed in this session, export = for another AI.' },
+    coverage: { type: 'integer', minimum: 0, maximum: 100, description: 'Final context coverage, in percent.' },
+    decision: { type: 'string', enum: DECISIONS, description: "The user's choice at confirmation." },
+  },
+  required: ['original', 'optimized', 'channel', 'mode', 'coverage', 'decision'],
+  additionalProperties: false,
+}
+
+const text = (v: unknown) => typeof v === 'string' && v.trim() !== ''
+
+/** The record if valid, else the reason it is not. */
+export function validEntry(input: unknown): RecordInput | string {
+  if (typeof input !== 'object' || input === null) return 'record: expected an object'
+  const r = input as { [key: string]: unknown }
+  for (const key of ['original', 'optimized', 'channel']) {
+    if (!text(r[key])) return `record: "${key}" must be a non-empty string`
+  }
+  if (!MODES.includes(r.mode as string)) return 'record: "mode" must be run or export'
+  if (!Number.isInteger(r.coverage) || (r.coverage as number) < 0 || (r.coverage as number) > 100) {
+    return 'record: "coverage" must be a whole number from 0 to 100'
+  }
+  if (!DECISIONS.includes(r.decision as string)) return 'record: "decision" must be run, export, original or cancel'
+  const { original, optimized, channel, mode, coverage, decision } = r as RecordInput
+  return { original, optimized, channel, mode, coverage, decision }
+}
+
+/** Newest first; only `e.project` is trimmed to `size`. */
+export function addEntry(all: Entry[], e: Entry, size: number): Entry[] {
+  const mine = [e, ...forProject(all, e.project)].slice(0, size)
+  return [...mine, ...all.filter(x => x.project !== e.project)]
+}
+
+export function forProject(all: Entry[], project: string): Entry[] {
+  return all.filter(x => x.project === project)
+}
+
+const isEntry = (v: unknown): v is Entry =>
+  typeof v === 'object' && v !== null && typeof (v as Entry).at === 'string' && typeof (v as Entry).project === 'string' &&
+  typeof validEntry(v) !== 'string'
+
+export async function readHistory(files: Files, file: string): Promise<Entry[]> {
+  const raw = parseJson(await files.read(file))
+  return Array.isArray(raw) ? raw.filter(isEntry) : []
+}
+
+export async function writeHistory(files: Files, file: string, all: Entry[]): Promise<void> {
+  await files.write(file, `${JSON.stringify(all, null, 2)}\n`)
+}
