@@ -50,7 +50,7 @@ reprompt/
 │       ├── host-claude-code.md   Claude-specific mechanics only
 │       ├── chat-commands.md   settings typed in chat (no mod)
 │       ├── superpowers-handoff.md
-│       └── channels/          text-chat, image, coding, claude-code, agents,
+│       └── channels/          text-chat, image, coding, claude-code, agent-design,
 │                              system-prompt, claude-skills,
 │                              claude-code-extensions, video-audio, claude-design
 ├── hooks/

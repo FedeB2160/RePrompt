@@ -211,7 +211,7 @@ Description length check: `awk '/^description:/,/^---$/' skills/reprompt/SKILL.m
 
 ### Task 8: Channel references
 
-**Files:** `skills/reprompt/references/channels/{text-chat,image,coding,claude-code,agents,system-prompt,claude-skills,claude-code-extensions,video-audio,claude-design}.md` from prompt-builder `references/` (`claude-code-improve.md` → `claude-code.md`).
+**Files:** `skills/reprompt/references/channels/{text-chat,image,coding,claude-code,agent-design,system-prompt,claude-skills,claude-code-extensions,video-audio,claude-design}.md` from prompt-builder `references/` (`claude-code-improve.md` → `claude-code.md`, `agents.md` → `agent-design.md` so it is never read as `AGENTS.md`).
 
 Rules: English; same structure (key questions, template, levers, examples); company examples replaced with neutral ones (e.g. "Acme Ltd"); "default brand" → "brand from settings `brand`, else none"; claude.ai/design closing date removed; mod facts aligned with this build (2.1.335+); cross-channel links use the new file names.
 
