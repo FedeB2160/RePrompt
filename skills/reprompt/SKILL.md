@@ -124,7 +124,10 @@ State coverage in one line: "Coverage ~70%: missing audience and format."
   After each answer, one playback line, then a new coverage estimate.
 - Stop at `threshold`, after `rounds` rounds, or when the user says "you
   decide" or "I don't know": then decide, and declare every decision as an
-  assumption.
+  assumption. Deciding means choosing every option the prompt needs (such as
+  recipient, cause, tone, length) and naming each in the Assumptions line. Only
+  a fact the user alone knows (a date, a name, an order number) stays a
+  `[bracketed field]`, and the Assumptions line lists those fields too.
 
 Method and examples: core.md, *Coverage* and *Intake*.
 

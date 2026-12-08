@@ -123,7 +123,10 @@ In export mode the first label is "Done (Recommended)" with the description
 "Keep the block for copying; nothing runs." With `direct` on, skip this call.
 
 **No question tool.** If the tool is not available, or the call fails, ask the
-same questions in text (numbered, with defaults) and end your turn. The user's
+same questions in text (numbered, with defaults) and end your turn. When the
+tool must be loaded first (a deferred tool), load it before you write the
+presentation: if it turns out missing, the choice in text then ends the same
+message as the prompt, instead of a second message on its own. The user's
 reply then arrives as a new message, usually with an `auto` route block: it
 answers your open flow, so continue it.
 

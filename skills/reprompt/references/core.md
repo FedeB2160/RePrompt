@@ -89,6 +89,10 @@ your reason, often beats a question.
 **Stop asking** when coverage reaches `threshold`, when `rounds` rounds are
 done, or when the user says "you decide", "I don't know" or similar. In the last
 two cases, decide, and list each decision as an assumption under the prompt.
+Deciding means choosing every option the prompt needs (such as recipient,
+cause, tone, length) and naming each assumption. Only a fact the user alone
+knows (a date, a name, an order number) stays a `[bracketed field]`, and the
+assumptions list those fields too.
 
 **Answers are not new prompts.** When the user's message answers a question of
 an open RePrompt flow, continue that flow with the answer. Do not restart it and
