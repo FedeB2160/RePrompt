@@ -5,6 +5,7 @@ import type { Engine } from 'claude-code/testing'
 const GLOBAL = '/h/.claude/reprompt/config.json'
 const HISTORY = '/h/.claude/reprompt/history.json'
 const TOAST = '#toast'
+const NOTICE = '#notice'
 
 const BAND = {
   plugin: 'reprompt',
@@ -41,6 +42,13 @@ function world(on: On, initial: Record<string, string> = {}): Map<string, string
     files.set(TOAST, e.text) // the last toast, for tests that read it
     return { value: undefined }
   })
+  on('ui.notice', (_, e) => {
+    if (files.has('#notice-fails')) throw new Error('no dialog open')
+    files.set(NOTICE, e.text ?? '') // the last dialog line, for tests that read it
+    return { value: undefined }
+  })
+  // The engine's question dialog: answers at once.
+  on('tool.call', { tool: 'AskUserQuestion' }, () => ({ result: 'answered' }) as never)
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('prompt.submit', (_, e) => ({ text: e.text, context: e.context }))
   // The skill's own command: what runs when the mod passes /reprompt on.
@@ -265,4 +273,105 @@ test('a band press on a broken global file says so and keeps the file', async ($
   expect(files.get(GLOBAL)).toBe('{ "direct": true, }')
   expect(files.get(TOAST)).toContain('not valid JSON')
   await ui.unmount()
+})
+
+const trail = ($: Engine, input: Record<string, unknown>) => $.tool.call({ tool: 'mcp__reprompt__trail', ...input } as never)
+const ask = ($: Engine) => $.tool.call({ tool: 'AskUserQuestion', questions: [] } as never)
+const RUN = { original: 'a', optimized: 'b', channel: 'coding', mode: 'run', coverage: 90, decision: 'run' }
+
+test('trail tool accepts the main channel and a hop', async ($, on) => {
+  world(on)
+  await start($)
+
+  await trail($, { channel: 'coding' })
+  const r = await trail($, { channel: 'text-chat', changed: true })
+
+  expect(parsed(r)).toEqual({ ok: true, hop: 1, limit: 3, chain: ['coding', 'text-chat'] })
+})
+
+test('trail tool refuses a hop past the budget from the global file', async ($, on) => {
+  world(on, { [GLOBAL]: '{ "version": 1, "hops": 1 }' })
+  await start($)
+
+  await trail($, { channel: 'coding' })
+  await trail($, { channel: 'text-chat', changed: true })
+  const r = await trail($, { channel: 'image', changed: true })
+
+  expect(parsed(r).ok).toBe(false)
+  expect(parsed(r).reason).toContain('hop budget used (1 of 1)')
+})
+
+test('trail tool refuses malformed input', async ($, on) => {
+  world(on)
+  await start($)
+
+  const r = await trail($, { channel: 'Text Chat' })
+
+  expect(parsed(r).ok).toBe(false)
+  expect(parsed(r).reason).toContain('channel')
+})
+
+test('a settings call starts a new run', async ($, on) => {
+  world(on)
+  await start($)
+
+  await trail($, { channel: 'coding' })
+  await trail($, { channel: 'text-chat', changed: true })
+  await $.tool.call({ tool: 'mcp__reprompt__settings' } as never)
+  const r = await trail($, { channel: 'image' })
+
+  expect(parsed(r).chain).toEqual(['image'])
+})
+
+test('record saves the chain and ends the run', async ($, on) => {
+  const files = world(on)
+  await start($)
+
+  await trail($, { channel: 'coding' })
+  await trail($, { channel: 'text-chat', changed: true })
+  await $.tool.call({ tool: 'mcp__reprompt__record', ...RUN } as never)
+  files.delete(NOTICE)
+  await ask($)
+
+  expect(JSON.parse(files.get(HISTORY)!)[0].chain).toEqual(['coding', 'text-chat'])
+  expect(files.has(NOTICE)).toBe(false)
+})
+
+test('record without a trail saves no chain', async ($, on) => {
+  const files = world(on)
+  await start($)
+
+  await $.tool.call({ tool: 'mcp__reprompt__record', ...RUN } as never)
+
+  expect(JSON.parse(files.get(HISTORY)!)[0].chain).toBeUndefined()
+})
+
+test('a question dialog gets the trail line while a run is active', async ($, on) => {
+  const files = world(on)
+  await start($)
+
+  await trail($, { channel: 'coding', phase: 'questions', round: 1, coverage: 60 })
+  const r = await ask($)
+
+  expect(files.get(NOTICE)).toBe('RePrompt · ▸coding · hop 0/3 · questions r1 · 60%')
+  expect((r as { result?: unknown }).result).toBe('answered')
+})
+
+test('a question dialog gets no line without a run', async ($, on) => {
+  const files = world(on)
+  await start($)
+
+  await ask($)
+
+  expect(files.has(NOTICE)).toBe(false)
+})
+
+test('a failing dialog line does not fail the question', async ($, on) => {
+  world(on, { '#notice-fails': 'yes' })
+  await start($)
+
+  await trail($, { channel: 'coding' })
+  const r = await ask($)
+
+  expect((r as { result?: unknown }).result).toBe('answered')
 })

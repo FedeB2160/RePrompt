@@ -10,9 +10,11 @@ export type Entry = {
   mode: 'run' | 'export'
   coverage: number
   decision: 'run' | 'export' | 'original' | 'cancel'
+  /** Channels the run went through, the main one first; set by the mod, absent in older entries. */
+  chain?: string[]
 }
 
-export type RecordInput = Omit<Entry, 'at' | 'project'>
+export type RecordInput = Omit<Entry, 'at' | 'project' | 'chain'>
 
 const MODES = ['run', 'export']
 const DECISIONS = ['run', 'export', 'original', 'cancel']
@@ -68,7 +70,8 @@ export function forProject(all: Entry[], project: string): Entry[] {
 
 const isEntry = (v: unknown): v is Entry =>
   typeof v === 'object' && v !== null && typeof (v as Entry).at === 'string' && typeof (v as Entry).project === 'string' &&
-  typeof validEntry(v) !== 'string'
+  typeof validEntry(v) !== 'string' &&
+  ((v as Entry).chain === undefined || (Array.isArray((v as Entry).chain) && (v as Entry).chain!.every(c => typeof c === 'string')))
 
 /** Every project's entries; a missing file is empty. Rejects for a file it cannot read or parse, so nobody overwrites it. */
 export async function readHistory(files: Files, file: string | null): Promise<Entry[]> {

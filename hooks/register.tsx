@@ -8,10 +8,12 @@ import type { Loaded } from './config'
 import { addEntry, readHistory, RECORD_SCHEMA, validEntry, writeHistory } from './history'
 import { decide, routeBlock } from './route'
 import { forgetPaths, where } from './state'
+import { isActive, startTrail, step, TRAIL_SCHEMA, trailText, validTrailInput } from './trail'
 
 // The state scan reads atoms only from a const of the file that uses them.
 const settingsAtom = atom({ plugin: 'reprompt', key: 'settings' } as const, null)
 const decisionAtom = atom({ plugin: 'reprompt', key: 'decision' } as const, null)
+const trailAtom = atom({ plugin: 'reprompt', key: 'trail' } as const, null)
 
 /** Reads both settings files again and publishes the result to the band. */
 async function reload($: EngineInterface): Promise<Loaded> {
@@ -51,6 +53,13 @@ export const register: Register = on => {
       inputSchema: RECORD_SCHEMA,
       isDeferred: false,
     })
+    await $.tool.register({
+      name: 'trail',
+      description:
+        'Reports the RePrompt channel chain and phase, and refuses a hop past the budget. Call it when entering the main channel, at each hop between channels, and at each phase change.',
+      inputSchema: TRAIL_SCHEMA,
+      isDeferred: false,
+    })
     await reload($)
     return r
   })
@@ -66,9 +75,31 @@ export const register: Register = on => {
     return next(e)
   })
 
+  // The skill calls settings once at the start of every run: a new run, a new chain.
   on('tool.call', { tool: 'mcp__reprompt__settings' }, async $ => {
-    const loaded = await reload($)
+    const [loaded, now] = await Promise.all([reload($), $.clock.now()])
+    await update($, trailAtom, () => startTrail(loaded.settings.hops, now))
     return answer({ settings: loaded.settings, warnings: loaded.warnings })
+  })
+
+  on('tool.call', { tool: 'mcp__reprompt__trail' }, async ($, e) => {
+    const input = validTrailInput(e)
+    if (typeof input === 'string') return answer({ ok: false, reason: input })
+    const [loaded, now, current] = await Promise.all([reload($), $.clock.now(), read($, trailAtom)])
+    const r = step(current, input, now, loaded.settings.hops)
+    await update($, trailAtom, () => r.trail)
+    return answer(r.answer)
+  })
+
+  // A line on the question dialog, since the band yields to it; never in the way of the question.
+  on('tool.call', { tool: 'AskUserQuestion' }, async ($, e, next) => {
+    try {
+      const [t, now] = await Promise.all([read($, trailAtom), $.clock.now()])
+      if (t && isActive(t, now)) $.ui.notice(e.tool_use_id, `RePrompt · ${trailText(t)}`)
+    } catch {
+      // the line is a courtesy: the question goes on without it
+    }
+    return next(e)
   })
 
   on('tool.call', { tool: 'mcp__reprompt__record' }, async ($, e) => {
@@ -76,9 +107,11 @@ export const register: Register = on => {
     if (typeof input === 'string') return answer({ saved: false, error: input })
     const { files, paths } = await where($)
     try {
-      const [loaded, root, now, all] = await Promise.all([reload($), project($), $.clock.now(), readHistory(files, paths.history)])
-      const entry = { at: new Date(now).toISOString(), project: root, ...input }
+      const [loaded, root, now, all, t] = await Promise.all([reload($), project($), $.clock.now(), readHistory(files, paths.history), read($, trailAtom)])
+      const chain = t && isActive(t, now) && t.chain.length ? { chain: t.chain } : {}
+      const entry = { at: new Date(now).toISOString(), project: root, ...input, ...chain }
       await writeHistory(files, paths.history, addEntry(all, entry, loaded.settings.historySize))
+      if (t) await update($, trailAtom, () => ({ ...t, done: true }))
       return answer({ saved: true })
     } catch (no) {
       return answer({ saved: false, error: message(no) })
