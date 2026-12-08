@@ -151,6 +151,20 @@ test('/reprompt status answers without running the skill', async ($, on) => {
   expect(r.text).not.toContain('SKILL')
 })
 
+test('/reprompt answers with an error, and runs nothing, when its hook fails', async ($, on) => {
+  world(on)
+  // Publishing the saved settings is refused, so the hook fails after its own try.
+  on('state.set', (_, e, next) =>
+    (e as { value?: { settings?: { direct?: boolean } } | null }).value?.settings?.direct ? ({ deny: 'refused' } as never) : next(e))
+  await start($)
+
+  const r = await $.command.run({ command: 'reprompt:reprompt', args: 'direct on' } as never)
+
+  expect(r.text).not.toContain('SKILL')
+  expect(r.text).toContain('RePrompt:')
+  expect(r.isTextDisplayOnly).toBe(true)
+})
+
 test('/reprompt <text> runs the skill on the text, even with Auto off', async ($, on) => {
   world(on)
   await start($)

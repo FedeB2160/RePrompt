@@ -97,7 +97,7 @@ Constraints: frontmatter `description` < 1024 characters and about triggers only
 
 - **Auto route**: with Auto on and a prompt that passes the filters (§6), the `prompt.submit` hook calls `next({ ...e, context: [...(e.context ?? []), routeBlock()] })`. The user's text on screen is unchanged; the model reads the block:
   `<reprompt-route mode="auto">Before acting on the user's message above, invoke the reprompt:reprompt skill on it. …</reprompt-route>`
-- **Manual run**: the plugin skill holds `/reprompt`. A `command.run` hook on `reprompt:reprompt` answers settings subcommands itself (display-only text, no model turn) and passes `/reprompt <text>`, bare `/reprompt` and `/reprompt iterate <feedback>` on to the skill with `next({ ...e, args })`. For iterate the arguments are a `<reprompt-route mode="iterate">` block with the last optimized prompt and the feedback.
+- **Manual run**: the plugin skill holds `/reprompt`. A `command.run` hook on `reprompt:reprompt` answers settings subcommands itself (display-only text, no model turn) and passes `/reprompt <text>`, bare `/reprompt` and `/reprompt iterate <feedback>` on to the skill with `next({ ...e, args })`. The hook carries a `.catch` that answers with an error, so a hook that fails never hands settings words ("direct on") to the skill as a prompt. For iterate the arguments are a `<reprompt-route mode="iterate">` block with the last optimized prompt and the feedback.
 - **Settings**: the mod registers a read-only tool `settings` (`mcp__reprompt__settings`), served in a `tool.call` hook. The skill calls it once before step 1 and gets `{ settings, warnings }` from the files as they are now.
 
 Rejected (some found in a live session, after the first design):
