@@ -67,6 +67,18 @@ test('parse: a keyword followed by prose is a prompt, not a command', () => {
   expect(parse('auto-generate release notes from git log')).toEqual({ kind: 'optimize', text: 'auto-generate release notes from git log' })
 })
 
+test('parse: a command word with its own value but the wrong word count is an error', () => {
+  for (const args of ['mcp allow my server', 'mcp deny', 'mcp list all', 'auto on please', 'direct off now',
+    'threshold 80 now', 'rounds 3 max', 'mode run now', 'history clear all']) {
+    const p = parse(args)
+    expect(p.kind).toBe('error')
+    expect(p.kind === 'error' && p.message.includes('/reprompt -- <text>')).toBe(true)
+  }
+  for (const args of ['history of the roman empire in 500 words', 'mcp servers for the team wiki',
+    'auto onboarding flow for new users', 'target audience is teenagers', 'mode of transport for the trip'])
+    expect(parse(args)).toEqual({ kind: 'optimize', text: args })
+})
+
 const PATHS = { dir: '/h/.claude', global: '/h/.claude/reprompt/config.json', project: '/repo/.claude/reprompt.json', history: '/h/.claude/reprompt/history.json' }
 
 const entry = (project: string, n: number): Entry => ({

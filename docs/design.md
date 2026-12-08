@@ -209,6 +209,8 @@ Buttons show state in their label, `variant="primary"` when on, `hotkey` `a` and
 
 Settings subcommands answer with `{ text, isTextDisplayOnly: true }`, without a model turn. Typed while a turn runs, they wait for it to end like any slash command.
 
+A subcommand word followed by one of its own values (`on`/`off`, a number, a mode, `list`/`allow`/`deny`, `clear`) is that subcommand: a wrong word count is an error that names the `--` escape (`/reprompt mcp allow my server`). Followed by anything else it is a prompt (`/reprompt help me write a cover letter`). Subcommands that take a free name (`target`, `brand`, `bypass`, `lang`) and the bare ones (`help`, `status`, …) become a prompt with extra words.
+
 | Command | Effect |
 |---|---|
 | `/reprompt <text>` | passed on to the skill with `<text>` as its arguments |
