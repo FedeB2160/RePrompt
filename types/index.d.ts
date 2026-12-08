@@ -19,6 +19,7 @@ export type Settings = {
   bypass: string
   superpowers: boolean
   historySize: number
+  hops: number
 }
 
 export type Source = 'default' | 'global' | 'project'
@@ -27,6 +28,26 @@ export type Loaded = {
   settings: Settings
   sources: { [K in keyof Settings]: Source }
   warnings: string[]
+}
+
+/** A step of the skill's flow, as the trail tool reports it. */
+export type Phase = 'context' | 'questions' | 'writing' | 'confirm'
+
+/** One run's chain of channels, kept by the mod to bound hops and to show them. */
+export type Trail = {
+  /** Hops allowed this run. */
+  limit: number
+  /** Channels in order, the main one first. */
+  chain: string[]
+  /** Why the chain ended, or null while it may go on. */
+  stopped: 'budget' | 'no change' | null
+  phase: Phase | null
+  coverage: number | null
+  round: number | null
+  /** True once the run was recorded. */
+  done: boolean
+  /** Last update, in ms. */
+  at: number
 }
 
 export type RouteKind = 'auto'
@@ -41,6 +62,8 @@ declare module 'claude-code' {
       settings: Loaded | null
       /** The last routing decision, for /reprompt diagnose. */
       decision: Decision | null
+      /** The current or last run's channel chain; null until a run reports one. */
+      trail: Trail | null
     }
   }
 }
