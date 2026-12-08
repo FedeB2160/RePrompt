@@ -2,6 +2,17 @@
 
 All notable changes to RePrompt are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- Auto routes a prompt that starts with a path (`/src/app.ts crashes…`); only a command-shaped first word counts as a slash command.
+- On Claude Code, chat-typed `auto`, `skip`, `bypass`, `minlength`, `history` and `diff` point to `/reprompt …`; the skill's list of messages Auto never routes matches the mod.
+- `/reprompt` with a subcommand word, one of its values and the wrong word count (`mcp allow my server`) answers with an error instead of optimizing the text.
+- A band press flips the value in the global file, not the one last drawn.
+- The history file stays within 1 Mi characters: past it the oldest entries of any project go first.
+- A failed `/reprompt` hook answers with an error instead of handing the settings words to the skill.
+
 ## [0.1.0] - 2026-12-07
 
 ### Added
