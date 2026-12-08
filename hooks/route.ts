@@ -15,6 +15,8 @@ export type RouteInput = {
 export type RouteEnv = { surfaces: number; isHosted: boolean }
 
 const TYPED = new Set(['composer', 'bridge', 'sdk'])
+// A command-shaped first word (/compact, /reprompt:reprompt); a path such as /src/app.ts is a prompt.
+const COMMAND = /^\/[\w:-]+(\s|$)/
 
 const skip = (text: string, reason: string): Decision => ({ route: null, reason, text })
 
@@ -29,7 +31,7 @@ export function decide(input: RouteInput, s: Settings, env: RouteEnv): Decision 
   if (input.isMeta) return skip(text, 'meta')
 
   const clean = text.replace(/\r/g, '').trim()
-  if (input.command || clean.startsWith('/')) return skip(text, 'command')
+  if (input.command || COMMAND.test(clean)) return skip(text, 'command')
   if (clean.startsWith(s.bypass)) {
     const rest = clean.slice(s.bypass.length).trim()
     return skip(rest === '' ? text : rest, 'bypass')

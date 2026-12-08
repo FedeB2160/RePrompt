@@ -114,7 +114,7 @@ Pure function `decide(input, config, env) → { route: 'auto' | null, reason, te
 
 Origin allowlist: `composer`, `bridge`; `sdk` only when a surface is attached (desktop app). Everything else, prompts sent by plugins included, is not routed.
 
-Also not routed: Auto off; a prompt typed while a turn runs (`e.turnId` set); `e.command` set or text starting with `/`; `e.isMeta`; no attached surface or `isHosted`; trimmed text shorter than `minLength`; text equal (case-insensitive, trimmed, trailing punctuation ignored) to a `skip` word; text starting with the `bypass` prefix (default `>>`, stripped before the prompt goes on).
+Also not routed: Auto off; a prompt typed while a turn runs (`e.turnId` set); `e.command` set, or text whose first word is a command name (`/compact`; a path such as `/src/app.ts` is a prompt); `e.isMeta`; no attached surface or `isHosted`; trimmed text shorter than `minLength`; text equal (case-insensitive, trimmed, trailing punctuation ignored) to a `skip` word; text starting with the `bypass` prefix (default `>>`, stripped before the prompt goes on).
 
 Every decision is stored in session state for `/reprompt diagnose`.
 
