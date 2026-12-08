@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, On } from 'claude-code'
 
-import { DEFAULTS, saveGlobal } from './config'
+import { DEFAULTS, loadSettings, saveGlobal } from './config'
 import type { Loaded } from './config'
 import { where } from './state'
 
@@ -11,10 +11,12 @@ type Toggle = 'auto' | 'direct'
 
 const LABEL: Record<Toggle, string> = { auto: 'Auto', direct: 'Direct' }
 
-async function flip($: EngineInterface, key: Toggle, current: boolean): Promise<void> {
+async function flip($: EngineInterface, key: Toggle): Promise<void> {
   const { files, paths } = await where($)
   let loaded: Loaded
   try {
+    // The file, not the last drawing: another session may have changed it since.
+    const current = (await loadSettings(files, paths)).settings[key]
     loaded = await saveGlobal(files, paths, { [key]: !current })
   } catch (no) {
     $.ui.toast(`RePrompt: ${no instanceof Error ? no.message : String(no)}`)
@@ -38,7 +40,7 @@ export function registerBand(on: On): void {
         hotkey={hotkey}
         label={`${LABEL[key]}: ${s[key] ? 'ON' : 'OFF'}`}
         variant={s[key] ? 'primary' : 'secondary'}
-        onPress={() => flip($, key, s[key])}
+        onPress={() => flip($, key)}
       />
     )
 

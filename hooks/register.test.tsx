@@ -189,6 +189,19 @@ for (const surface of ['terminal', 'desktop'] as const) {
   })
 }
 
+test('a band press flips the value in the file, not the one last drawn', async ($, on) => {
+  const files = world(on, { [GLOBAL]: '{ "version": 1, "auto": false }' })
+  await start($)
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  files.set(GLOBAL, '{ "version": 1, "auto": true }') // another session turned Auto on
+  await ui.press({ key: 'auto' })
+
+  expect(JSON.parse(files.get(GLOBAL)!).auto).toBe(false)
+  expect(files.get(TOAST)).toBe('RePrompt Auto: OFF')
+  await ui.unmount()
+})
+
 test('band hides under a survey', async ($, on) => {
   world(on)
   await start($)

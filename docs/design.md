@@ -203,7 +203,7 @@ The mod registers a model-callable tool `record` with `$.tool.register` and serv
 RePrompt   [a] Auto: ON    [d] Direct: OFF
 ```
 
-Buttons show state in their label, `variant="primary"` when on, `hotkey` `a` and `d`. Hotkeys work while the band holds focus (ctrl+x tab, or a click); digits are avoided because a bare digit in an empty prompt box would press a band button. Hidden when `e.props.hasSurvey`. Reads the `config` atom. The types say `AbovePrompt` is raised on every attached surface including VS Code; this is verified by hand, with the commands as fallback.
+Buttons show state in their label, `variant="primary"` when on, `hotkey` `a` and `d`. Hotkeys work while the band holds focus (ctrl+x tab, or a click); digits are avoided because a bare digit in an empty prompt box would press a band button. Hidden when `e.props.hasSurvey`. Reads the `config` atom; a press re-reads the global file and flips the value found there, which another session may have changed. The types say `AbovePrompt` is raised on every attached surface including VS Code; this is verified by hand, with the commands as fallback.
 
 ## 11. Commands (`/reprompt`)
 
