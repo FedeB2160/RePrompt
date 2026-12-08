@@ -15,6 +15,7 @@ All notable changes to RePrompt are listed here. The format follows [Keep a Chan
 ### Changed
 
 - Channel orchestration allowed at most 2 hops and no returns; it now follows the bounded chain above.
+- A prompt that is already good keeps its wording: at most two edits, wrapping an input in tags or pinning a word the target could read two ways; no new rules, scope limits or tips.
 
 ### Fixed
 

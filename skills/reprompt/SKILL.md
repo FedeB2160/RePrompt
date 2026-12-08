@@ -150,13 +150,19 @@ With `direct` on, skip only this confirmation and go straight to step 6
 (questions in step 3 still happen).
 
 **A prompt that is already good.** When the original reached the threshold
-before any question and scores 4 or more on every rubric criterion, do not
-rewrite it. Either say so in one line ("Your prompt is already clear; no
-changes worth making.") and go to step 6 with the original, or fix only what is
-actually wrong (an ambiguity, a contradiction, a missing output detail) with
-the smallest edit, keeping the user's wording and structure. Never add
-requirements, rules, categories or sections the user did not ask for: a longer
-prompt is not a better one.
+before any question and scores 4 or more on every rubric criterion, the
+optimized prompt is the original, word for word, plus at most two edits of
+these two kinds:
+
+- wrap an input the user pasted or left as a variable (such as `{{diff}}`) in tags;
+- pin the meaning of a word the user already wrote that the target AI could read
+  two ways (such as which line number of a diff).
+
+Say in one line that the prompt is already good and give one line per edit.
+With no such edit, say "Your prompt is already clear; no changes worth making."
+and go to step 6 with the original. Any other change is a requirement the user
+did not ask for: a new rule, filter, scope limit, overflow case, output
+alternative or closing tip. A longer prompt is not a better one.
 
 ### 6. Use
 
