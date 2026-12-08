@@ -21,9 +21,15 @@ is not available, use the defaults.
 Never read or write the settings files yourself: the user changes settings
 with `/reprompt …` commands or the band's Auto and Direct buttons, which take
 effect without a model turn. If the user types a setting in chat while the mod
-is loaded ("reprompt direct on"), apply it to this conversation as
-[chat-commands.md](chat-commands.md) says, and add one line that
-`/reprompt direct on` makes it permanent.
+is loaded:
+
+- `auto`, `skip`, `bypass`, `minlength`, `history` or `diff` ("reprompt auto
+  on"): change nothing. They act in the mod, which reads only its settings and
+  history files, so a value typed in chat has no effect. Reply in one line that
+  `/reprompt <the same words>` does it.
+- Any other setting ("reprompt direct on"): apply it to this conversation as
+  [chat-commands.md](chat-commands.md) says, and add one line that
+  `/reprompt <the same words>` makes it permanent.
 
 ## How this skill was started
 
@@ -49,10 +55,13 @@ is loaded ("reprompt direct on"), apply it to this conversation as
 A route block is advisory: it never overrides the user. If the user's message
 says not to optimize ("just run this as is"), do what it says.
 
-Messages the mod never routes: slash commands, short acknowledgements and the
-`skip` words, prompts shorter than `minLength`, prompts starting with the
-`bypass` prefix (default `>>`, stripped before the message reaches you),
-messages from automations, and non-interactive sessions.
+Messages the mod never routes: slash commands, a message that is exactly one
+of the `skip` words (case and closing punctuation ignored), prompts shorter
+than `minLength` characters, prompts starting with the `bypass` prefix
+(default `>>`, stripped before the message reaches you), messages typed while
+you are working, messages from automations, and non-interactive sessions.
+Anything else can arrive with a route block, a longer acknowledgement ("ok
+thanks a lot!") included: it is not a request, so act on it normally.
 
 ## Questions and confirmation: `AskUserQuestion`
 
