@@ -3,6 +3,7 @@
 **English** | [Italiano](README.it.md)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![CI](https://github.com/FedeB2160/RePrompt/actions/workflows/ci.yml/badge.svg)](https://github.com/FedeB2160/RePrompt/actions/workflows/ci.yml)
 ![Version 0.1.0](https://img.shields.io/badge/version-0.1.0-informational)
 ![Claude Code >= 2.1.335](https://img.shields.io/badge/Claude%20Code-%E2%89%A5%202.1.335-d97757)
 

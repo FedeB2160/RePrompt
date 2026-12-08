@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The Claude Code version the plugin is tested against (engines: >=2.1.335).
+  CLAUDE_CODE_VERSION: 2.1.336
+  DISABLE_AUTOUPDATER: '1'
+
+jobs:
+  plugin:
+    name: Plugin (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Windows too: settings and history paths are rewritten with forward slashes.
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code@${{ env.CLAUDE_CODE_VERSION }}
+      - name: Validate manifest, hooks and skill
+        run: claude plugin validate --strict .
+      - name: Mod tests
+        run: claude plugin test .
+
+  package:
+    name: Skill package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build dist/reprompt.skill
+        run: sh scripts/build-skill.sh
+      - name: Check the package
+        run: |
+          set -eu
+          files=$(unzip -Z1 dist/reprompt.skill)
+          echo "$files" | grep -qx 'reprompt/SKILL.md' || { echo 'reprompt/SKILL.md missing'; exit 1; }
+          if echo "$files" | grep -q '^reprompt/evals/'; then echo 'evals must not ship in the skill'; exit 1; fi
+          lines=$(wc -l < skills/reprompt/SKILL.md)
+          [ "$lines" -lt 500 ] || { echo "SKILL.md has $lines lines (limit 500)"; exit 1; }
+          # The description may be a folded block (description: >-), so join its indented lines.
+          description=$(awk '
+            /^---$/ { n++; next }
+            n != 1 { next }
+            /^description:/ { d = 1; sub(/^description: *(>-|>|\|)? */, ""); out = $0; next }
+            d && /^  / { sub(/^ +/, ""); out = (out == "" ? $0 : out " " $0); next }
+            { d = 0 }
+            END { printf "%s", out }
+          ' skills/reprompt/SKILL.md)
+          length=$(printf '%s' "$description" | wc -c)
+          [ "$length" -gt 0 ] && [ "$length" -lt 1024 ] || { echo "description is $length bytes (must be 1-1023)"; exit 1; }
+          echo "ok: $(echo "$files" | wc -l) files, SKILL.md $lines lines, description $length bytes"
