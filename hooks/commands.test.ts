@@ -69,13 +69,13 @@ test('parse: a keyword followed by prose is a prompt, not a command', () => {
 
 test('parse: a command word with its own value but the wrong word count is an error', () => {
   for (const args of ['mcp allow my server', 'mcp deny', 'mcp list all', 'auto on please', 'direct off now',
-    'threshold 80 now', 'rounds 3 max', 'mode run now', 'history clear all']) {
+    'threshold 80 now', 'rounds 3 max', 'hops 3 now', 'mode run now', 'history clear all']) {
     const p = parse(args)
     expect(p.kind).toBe('error')
     expect(p.kind === 'error' && p.message.includes('/reprompt -- <text>')).toBe(true)
   }
   for (const args of ['history of the roman empire in 500 words', 'mcp servers for the team wiki',
-    'auto onboarding flow for new users', 'target audience is teenagers', 'mode of transport for the trip'])
+    'auto onboarding flow for new users', 'hops of a beer brewing recipe', 'target audience is teenagers', 'mode of transport for the trip'])
     expect(parse(args)).toEqual({ kind: 'optimize', text: args })
 })
 
@@ -92,6 +92,7 @@ function ctx(over: Partial<Ctx> = {}): Ctx {
     paths: PATHS,
     loaded: merge(undefined, undefined),
     decision: null,
+    trail: null,
     surfaces: ['terminal'],
     history: [],
     project: '/repo',
@@ -198,4 +199,29 @@ test('help lists the commands and errors point to it', async () => {
   expect((await execute(parse('help'), ctx())).text).toBe(HELP)
   for (const word of ['auto', 'direct', 'threshold', 'iterate', 'diagnose', 'bypass']) expect(HELP).toContain(word)
   expect((await execute(parse('rounds 0'), ctx())).text).toContain('/reprompt help')
+})
+
+test('parse: hops is a number from 0 to 6', () => {
+  expect(parse('hops 4')).toEqual({ kind: 'set', patch: { hops: 4 } })
+  expect(parse('hops 0')).toEqual({ kind: 'set', patch: { hops: 0 } })
+  expect(parse('hops 7')).toEqual({ kind: 'error', message: 'hops must be 0-6.' })
+  expect(HELP).toContain('/reprompt hops <0-6>')
+})
+
+test('history rows show the chain when there is one', async () => {
+  const chained = { ...entry('/repo', 2), chain: ['coding', 'text-chat'] }
+  const out = await execute(parse('history'), ctx({ history: [chained, entry('/repo', 1)] }))
+  expect(out.text).toContain('· coding→text-chat ·')
+  expect(out.text.split(String.fromCharCode(10))[2]).toContain('· coding ·')
+})
+
+const TRAIL = { limit: 3, chain: ['coding', 'text-chat'], stopped: null, phase: 'writing', coverage: null, round: null, done: false, at: 0 } as const
+
+test('diagnose adds the last run chain', async () => {
+  const withDecision = await execute(parse('diagnose'), ctx({ decision: { route: null, reason: 'too-short', text: 'fix it' }, trail: { ...TRAIL, chain: [...TRAIL.chain] } }))
+  expect(withDecision.text).toContain(String.fromCharCode(10) + 'Last run: coding → text-chat (1 of 3 hops; running; phase writing)')
+  const alone = await execute(parse('diagnose'), ctx({ trail: { ...TRAIL, chain: [...TRAIL.chain] } }))
+  expect(alone.text).toContain('No prompt seen yet')
+  expect(alone.text).toContain('Last run: coding → text-chat')
+  expect((await execute(parse('diagnose'), ctx())).text).not.toContain('Last run')
 })

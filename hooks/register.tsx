@@ -125,16 +125,17 @@ export const register: Register = on => {
     try {
       const { files, paths } = await where($)
       const parsed = parse(e.args)
-      const [loaded, decision, surfaces, history, root] = await Promise.all([
+      const [loaded, decision, trail, surfaces, history, root] = await Promise.all([
         reload($),
         read($, decisionAtom),
+        read($, trailAtom),
         $.session.surfaces(),
         readHistory(files, paths.history).catch((no: unknown) => new Error(message(no))),
         project($),
       ])
       if (history instanceof Error && USES_HISTORY.has(parsed.kind)) return shown(`RePrompt: ${history.message}`)
       const entries = history instanceof Error ? [] : history
-      out = await execute(parsed, { files, paths, loaded, decision, surfaces, history: entries, project: root })
+      out = await execute(parsed, { files, paths, loaded, decision, trail, surfaces, history: entries, project: root })
     } catch (no) {
       return shown(`RePrompt: ${message(no)}`)
     }

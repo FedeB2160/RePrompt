@@ -1,10 +1,11 @@
-import { DEFAULTS, loadSettings, saveGlobal } from './config'
-import type { Files, Loaded, Paths, Settings } from './config'
+import { DEFAULTS, HOPS_CAP, loadSettings, saveGlobal } from './config'
+import type { Files, Loaded, Paths, Settings, Trail } from './config'
 import { lineDiff } from './diff'
 import { forProject, writeHistory } from './history'
 import type { Entry } from './history'
 import { iterateArgs } from './route'
 import type { Decision } from './route'
+import { trailSummary } from './trail'
 
 export type Parsed =
   | { kind: 'optimize'; text: string | null } // null = the previous message
@@ -24,6 +25,8 @@ export type Ctx = {
   paths: Paths
   loaded: Loaded
   decision: Decision | null
+  /** The current or last run's channel chain. */
+  trail: Trail | null
   surfaces: readonly string[]
   history: Entry[] // every project's, newest first
   project: string
@@ -45,6 +48,7 @@ export const HELP = `RePrompt commands
   /reprompt direct on|off       run the optimized prompt without asking to confirm
   /reprompt threshold <50-100>  context coverage to reach before writing (default 90)
   /reprompt rounds <1-10>       most rounds of questions (default 3)
+  /reprompt hops <0-6>          hops between channels per run (default 3)
   /reprompt minlength <n>       shorter prompts are not routed by Auto (default 15)
   /reprompt skip <w1, w2, ...>  messages Auto never routes
   /reprompt bypass <prefix>     start a prompt with it to skip Auto (default >>)
@@ -56,10 +60,11 @@ export const HELP = `RePrompt commands
 
 const SIMPLE = ['diff', 'status', 'reset', 'diagnose', 'help'] as const
 const TOGGLES: { [word: string]: 'auto' | 'direct' | 'superpowers' } = { auto: 'auto', direct: 'direct', superpowers: 'superpowers' }
-const NUMBERS: { [word: string]: { key: 'threshold' | 'rounds' | 'minLength'; min: number; max: number } } = {
+const NUMBERS: { [word: string]: { key: 'threshold' | 'rounds' | 'minLength' | 'hops'; min: number; max: number } } = {
   threshold: { key: 'threshold', min: 50, max: 100 },
   rounds: { key: 'rounds', min: 1, max: 10 },
   minlength: { key: 'minLength', min: 1, max: 1000 },
+  hops: { key: 'hops', min: 0, max: HOPS_CAP },
 }
 
 /**
@@ -194,7 +199,7 @@ export async function execute(p: Parsed, ctx: Ctx): Promise<Outcome> {
         return { text: 'RePrompt: history cleared for this project.', history }
       }
       if (!mine.length) return { text: NO_HISTORY }
-      const rows = mine.slice(0, 10).map((e, i) => `${i + 1}. ${e.at.slice(0, 16).replace('T', ' ')} · ${e.channel} · ${e.decision} · ${excerpt(e.original, 60)}`)
+      const rows = mine.slice(0, 10).map((e, i) => `${i + 1}. ${e.at.slice(0, 16).replace('T', ' ')} · ${e.chain?.join('→') ?? e.channel} · ${e.decision} · ${excerpt(e.original, 60)}`)
       return { text: `RePrompt history (newest first):\n${rows.join('\n')}` }
     }
     case 'diff': {
@@ -226,10 +231,12 @@ export async function execute(p: Parsed, ctx: Ctx): Promise<Outcome> {
     }
     case 'diagnose': {
       const d = ctx.decision
-      if (!d) return { text: 'RePrompt: No prompt seen yet in this session.' }
+      const run = ctx.trail?.chain.length ? `
+Last run: ${trailSummary(ctx.trail)}.` : ''
+      if (!d) return { text: `RePrompt: No prompt seen yet in this session.${run}` }
       const why = REASONS[d.reason] ?? (d.reason.startsWith('origin:') ? `not routed: it came from ${d.reason.slice(7)}, not from you` : d.reason)
       const detail = d.reason === 'too-short' ? ` (${ctx.loaded.settings.minLength} characters)` : ''
-      return { text: `RePrompt: last prompt "${excerpt(d.text)}" was ${why}${detail}.` }
+      return { text: `RePrompt: last prompt "${excerpt(d.text)}" was ${why}${detail}.${run}` }
     }
     case 'help':
       return { text: HELP }
