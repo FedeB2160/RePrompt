@@ -193,7 +193,7 @@ Never `$.http`, `$.process`, `$.model`, `$.store`.
 
 ## 9. History (`history.ts`)
 
-The mod registers a model-callable tool `record` with `$.tool.register` and serves it in a `tool.call` hook (answering there skips the permission check, so no prompt appears, also in plan mode; declared in the README). Input: `{ original, optimized, channel, mode, coverage, decision }` where `decision` ∈ `run`/`export`/`original`/`cancel`. Stored in `<config dir>/reprompt/history.json`, keyed by project root, newest first, at most `historySize` per project. Without the mod (Claude Desktop chat) there is no history and the skill says so when asked.
+The mod registers a model-callable tool `record` with `$.tool.register` and serves it in a `tool.call` hook (answering there skips the permission check, so no prompt appears, also in plan mode; declared in the README). Input: `{ original, optimized, channel, mode, coverage, decision }` where `decision` ∈ `run`/`export`/`original`/`cancel`. Stored in `<config dir>/reprompt/history.json`, keyed by project root, newest first, at most `historySize` per project. The whole file stays within 1 Mi characters (at most 3 MiB of UTF-8, below the 4 MiB `$.fs` limit): past it the oldest entries of any project go first. Without the mod (Claude Desktop chat) there is no history and the skill says so when asked.
 
 ## 10. Band (`band.tsx`)
 

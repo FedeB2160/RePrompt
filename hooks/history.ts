@@ -50,10 +50,16 @@ export function validEntry(input: unknown): RecordInput | string {
   return { original, optimized, channel, mode, coverage, decision }
 }
 
-/** Newest first; only `e.project` is trimmed to `size`. */
+/** Most characters the history file may hold: at most 3 MiB of UTF-8, below the 4 MiB `$.fs` reads and writes. */
+export const MAX_HISTORY_CHARS = 1024 * 1024
+
+/** Newest first; `e.project` is trimmed to `size`, then the oldest entries of any project go until the file fits. */
 export function addEntry(all: Entry[], e: Entry, size: number): Entry[] {
   const mine = [e, ...forProject(all, e.project)].slice(0, size)
-  return [...mine, ...all.filter(x => x.project !== e.project)]
+  const kept = [...mine, ...all.filter(x => x.project !== e.project)]
+  let room = MAX_HISTORY_CHARS
+  const fits = new Set([...kept].sort((a, b) => (a.at < b.at ? 1 : -1)).filter(x => (room -= JSON.stringify([x], null, 2).length) >= 0))
+  return kept.filter(x => fits.has(x))
 }
 
 export function forProject(all: Entry[], project: string): Entry[] {
