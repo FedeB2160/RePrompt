@@ -16,6 +16,8 @@ All notable changes to RePrompt are listed here. The format follows [Keep a Chan
 
 - Channel orchestration allowed at most 2 hops and no returns; it now follows the bounded chain above.
 - A prompt that is already good keeps its wording: at most two edits, wrapping an input in tags or pinning a word the target could read two ways; no new rules, scope limits or tips.
+- "You decide" means deciding every option and declaring it; only facts the user alone knows stay as bracketed fields, and the assumptions list them.
+- On Claude Code a deferred question tool is loaded before the presentation, so the prompt and the closing choice stay in one message.
 
 ### Fixed
 
