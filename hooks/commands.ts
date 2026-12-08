@@ -143,6 +143,7 @@ const REASONS: { [reason: string]: string } = {
   'too-short': 'not routed: shorter than minLength',
   'skip-word': 'not routed: it is one of the skip words',
   bypass: 'not routed: it starts with the bypass prefix',
+  'mid-turn': 'not routed: you typed it while Claude was working, so it belongs to that turn',
   'origin:plugin': 'not routed: another plugin sent it',
 }
 
@@ -207,7 +208,7 @@ export async function execute(p: Parsed, ctx: Ctx): Promise<Outcome> {
         text: [
           'RePrompt status',
           ...rows,
-          `  global file: ${ctx.paths.global}`,
+          `  global file: ${ctx.paths.global ?? 'none (no home folder found)'}`,
           `  project file: ${ctx.paths.project ?? 'none'}`,
           `  surfaces: ${ctx.surfaces.length ? ctx.surfaces.join(', ') : 'none (Auto cannot ask questions here)'}`,
           ...(warnings.length ? ['Warnings:', ...warnings.map(w => `  ${w}`)] : []),
@@ -215,6 +216,7 @@ export async function execute(p: Parsed, ctx: Ctx): Promise<Outcome> {
       }
     }
     case 'reset': {
+      if (!ctx.paths.global) return { text: 'RePrompt: no home folder found, so there is no global settings file.' }
       await ctx.files.write(ctx.paths.global, `${JSON.stringify({ version: 1 }, null, 2)}\n`)
       const loaded = await loadSettings(ctx.files, ctx.paths)
       return { text: 'RePrompt: global settings reset to defaults.', loaded }

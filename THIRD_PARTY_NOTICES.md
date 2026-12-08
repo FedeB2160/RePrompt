@@ -6,7 +6,7 @@ RePrompt is released under the MIT License (see `LICENSE`). It builds on the wor
 
 - Project: https://github.com/obra/superpowers
 - License: MIT
-- Used for: the brainstorming-style intake method, the session bootstrap re-injected after compaction, verification before completion, the method for testing skills with pressure scenarios, and the plugin and marketplace layout. Some passages of the RePrompt skill adapt its text.
+- Used for: the brainstorming-style intake method, verification before completion, the method for testing skills with pressure scenarios, and the plugin and marketplace layout. Some passages of the RePrompt skill adapt its text.
 
 ```
 MIT License

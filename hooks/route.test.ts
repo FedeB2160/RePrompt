@@ -109,3 +109,9 @@ test('iterateArgs carries feedback and the last prompt', () => {
   expect(args).toContain(['<feedback>', 'make it shorter', '</feedback>'].join(NL))
   expect(args).toContain(['<last-optimized>', 'Write a haiku about rain.', '</last-optimized>'].join(NL))
 })
+
+test('a prompt typed while a turn runs is not routed', () => {
+  const d = decide(typed('also leave the migrations alone please', { turnId: 't1' }), ON, ENV)
+  expect(d.route).toBe(null)
+  expect(d.reason).toBe('mid-turn')
+})

@@ -4,6 +4,7 @@ import type { Engine } from 'claude-code/testing'
 
 const GLOBAL = '/h/.claude/reprompt/config.json'
 const HISTORY = '/h/.claude/reprompt/history.json'
+const TOAST = '#toast'
 
 const BAND = {
   plugin: 'reprompt',
@@ -36,7 +37,10 @@ function world(on: On, initial: Record<string, string> = {}): Map<string, string
     return { value: undefined }
   })
   on('tool.register', (_, e) => ({ value: { tool: `mcp__reprompt__${e.name}` } }) as never)
-  on('ui.toast', () => ({ value: undefined }))
+  on('ui.toast', (_, e) => {
+    files.set(TOAST, e.text) // the last toast, for tests that read it
+    return { value: undefined }
+  })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('prompt.submit', (_, e) => ({ text: e.text, context: e.context }))
   // The skill's own command: what runs when the mod passes /reprompt on.
@@ -192,5 +196,46 @@ test('band hides under a survey', async ($, on) => {
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, hasSurvey: true } })
 
   expect(await ui.find({ type: 'Text', text: /RePrompt/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('record tool will not overwrite a history file it cannot read', async ($, on) => {
+  const files = world(on, { [HISTORY]: '[{"at": "2026' })
+  await start($)
+
+  const r = await $.tool.call({
+    tool: 'mcp__reprompt__record',
+    original: 'a',
+    optimized: 'b',
+    channel: 'text-chat',
+    mode: 'run',
+    coverage: 90,
+    decision: 'run',
+  } as never)
+
+  expect(parsed(r).saved).toBe(false)
+  expect(files.get(HISTORY)).toBe('[{"at": "2026')
+})
+
+test('/reprompt threshold says so when the global file is broken, and keeps it', async ($, on) => {
+  const files = world(on, { [GLOBAL]: '{ "auto": true, }' })
+  await start($)
+
+  const r = await $.command.run({ command: 'reprompt:reprompt', args: 'threshold 80' } as never)
+
+  expect(r.text).toContain('not valid JSON')
+  expect(r.text).not.toContain('SKILL')
+  expect(files.get(GLOBAL)).toBe('{ "auto": true, }')
+})
+
+test('a band press on a broken global file says so and keeps the file', async ($, on) => {
+  const files = world(on, { [GLOBAL]: '{ "direct": true, }' })
+  await start($)
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  await ui.press({ key: 'auto' })
+
+  expect(files.get(GLOBAL)).toBe('{ "direct": true, }')
+  expect(files.get(TOAST)).toContain('not valid JSON')
   await ui.unmount()
 })

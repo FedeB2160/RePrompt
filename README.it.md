@@ -50,7 +50,7 @@ Senza la mod non ci sono la fascia, l'instradamento Auto né la cronologia. Chie
 
 - Scrivi `/reprompt <il tuo prompt>` per ottimizzare un prompt.
 - Scrivi `/reprompt` da solo per ottimizzare il tuo messaggio precedente.
-- Accendi **Auto** per ottimizzare ogni prompt che passa i filtri. Auto non instrada mai i messaggi sotto i 15 caratteri, le parole da saltare come "ok" o "grazie", i comandi slash e i messaggi che iniziano con `>>`.
+- Accendi **Auto** per ottimizzare ogni prompt che passa i filtri. Auto non instrada mai i messaggi sotto i 15 caratteri, le parole da saltare come "ok" o "grazie", i comandi slash, i messaggi che iniziano con `>>` e quelli scritti mentre Claude sta lavorando.
 - Dopo un'esecuzione, scrivi `/reprompt iterate <feedback>` per rivedere l'ultimo prompt ottimizzato.
 
 ## Comandi
@@ -110,7 +110,7 @@ Un comando di impostazione scritto mentre Claude lavora aspetta la fine del turn
 }
 ```
 
-`auto`, `direct` e `mcp` sono **solo globali**. Il file di progetto non può impostarli, quindi un repository clonato non può accendere Auto, saltare la tua conferma o allargare l'accesso agli MCP. Un valore non valido torna al suo default e `/reprompt status` mostra un avviso. I file si rileggono a ogni prompt, quindi le modifiche a mano valgono subito.
+`auto`, `direct`, `mcp` e `bypass` sono **solo globali**. Il file di progetto non può impostarli, quindi un repository clonato non può accendere Auto, saltare la tua conferma, allargare l'accesso agli MCP o togliere parole dai tuoi prompt. `bypass` deve essere da uno a quattro simboli. Un valore non valido, o un file che non è JSON valido, viene ignorato con un avviso in `/reprompt status`; vale il livello successivo (progetto, poi globale, poi default). Comandi e pulsanti non riscrivono un file globale che non è JSON valido. I file si rileggono a ogni prompt, quindi le modifiche a mano valgono subito.
 
 ## Sicurezza
 
@@ -141,7 +141,7 @@ La riga `calls:` elenca ogni metodo di `$` che il modulo raggiunge.
 - `mcp__reprompt__settings` è in sola lettura. Restituisce le impostazioni effettive e gli eventuali avvisi.
 - `mcp__reprompt__record` scrive una voce (prompt originale, prompt ottimizzato, canale, modalità, copertura, la tua decisione) in `history.json`. Nulla lascia il tuo computer.
 
-**Cosa arriva al modello.** Con Auto acceso, un prompt idoneo riceve un breve blocco nascosto `<reprompt-route>` che chiede a Claude di eseguire la skill. Il tuo testo non cambia. I sottocomandi delle impostazioni di `/reprompt` rispondono senza un turno del modello e non costano token.
+**Cosa arriva al modello.** Con Auto acceso, un prompt idoneo riceve un breve blocco nascosto `<reprompt-route>` che chiede a Claude di eseguire la skill. Il tuo testo non cambia, tranne il prefisso di bypass iniziale (`>>`), che viene tolto. I sottocomandi delle impostazioni di `/reprompt` rispondono senza un turno del modello e non costano token.
 
 **Plugin di sicurezza integrato.** Claude Code include un plugin di sicurezza che salta gli hook `skill.prompt` e `prompt.context` degli altri plugin. RePrompt non usa quegli hook. Passa le impostazioni alla skill con il tool in sola lettura.
 

@@ -4,7 +4,8 @@ import type { Loaded, Mode, Settings, Source } from '../types'
 
 export type { Loaded, Mode, Settings, Source }
 
-export type Paths = { dir: string; global: string; project: string | null; history: string }
+/** `dir`, `global` and `history` are null when no home folder is known: they must never fall inside the project. */
+export type Paths = { dir: string | null; global: string | null; project: string | null; history: string | null }
 
 export const DEFAULTS: Settings = {
   version: 1,
@@ -24,8 +25,8 @@ export const DEFAULTS: Settings = {
   historySize: 50,
 }
 
-/** Keys a project file may not set: a cloned repository must not turn on Auto, skip confirmation or widen MCP access. */
-export const GLOBAL_ONLY = ['auto', 'direct', 'mcp'] as const
+/** Keys a project file may not set: a cloned repository must not turn on Auto, skip confirmation, widen MCP access or strip words from prompts. */
+export const GLOBAL_ONLY = ['auto', 'direct', 'mcp', 'bypass'] as const
 
 type Check = (v: unknown) => string | null // null = valid, else the reason
 
@@ -49,7 +50,7 @@ const CHECKS: { [K in Exclude<keyof Settings, 'version'>]: Check } = {
   mcp: isList,
   minLength: v => isInt(v, 1, 1000),
   skip: isList,
-  bypass: v => (isText(v) ? null : 'must be a non-empty prefix'),
+  bypass: v => (typeof v === 'string' && /^[^\p{L}\p{N}\s]{1,4}$/u.test(v) ? null : 'must be one to four symbols, such as >>'),
   superpowers: isBool,
   historySize: v => isInt(v, 0, 500),
 }
@@ -86,7 +87,7 @@ export function merge(global: unknown, project: unknown): Loaded {
   return { settings, sources, warnings: [...g.warnings, ...p.warnings] }
 }
 
-/** Parsed JSON, or undefined for a missing, blank or broken file. */
+/** Parsed JSON, or undefined for a missing, blank or broken file (`isBrokenJson` tells the last apart). */
 export function parseJson(text: string | null): unknown {
   if (text === null || text.trim() === '') return undefined
   try {
@@ -109,12 +110,12 @@ const slashes = (p: string) => p.replace(/\\/g, '/').replace(/\/+$/, '')
 export function pathsFrom(env: ConfigEnv, root: string | null): Paths {
   // USERPROFILE first: on Windows it is the home Claude Code itself uses, while HOME may be an MSYS path.
   const home = env.USERPROFILE || env.HOME
-  const dir = env.CLAUDE_CONFIG_DIR ? slashes(env.CLAUDE_CONFIG_DIR) : home ? `${slashes(home)}/.claude` : '.claude'
+  const dir = env.CLAUDE_CONFIG_DIR ? slashes(env.CLAUDE_CONFIG_DIR) : home ? `${slashes(home)}/.claude` : null
   return {
     dir,
-    global: `${dir}/reprompt/config.json`,
+    global: dir ? `${dir}/reprompt/config.json` : null,
     project: root ? `${slashes(root)}/.claude/reprompt.json` : null,
-    history: `${dir}/reprompt/history.json`,
+    history: dir ? `${dir}/reprompt/history.json` : null,
   }
 }
 
@@ -130,24 +131,43 @@ export async function resolvePaths($: EngineInterface): Promise<Paths> {
 /** The engine's files, as `Files`. */
 export function engineFiles($: EngineInterface): Files {
   return {
-    read: path => $.fs.read(path).catch(() => null),
+    // Only a missing file reads as null; any other failure is passed on, so nobody overwrites what they could not read.
+    read: path => $.fs.read(path).catch((no: unknown) => (/ENOENT/.test(String(no)) ? null : Promise.reject(no))),
     write: async (path, text) => {
       await $.fs.write(path, text)
     },
   }
 }
 
-const readText = (files: Files, path: string | null): Promise<string | null> =>
-  path ? files.read(path) : Promise.resolve(null)
+/** Text that is there but does not parse. */
+export const isBrokenJson = (text: string | null): boolean => text !== null && text.trim() !== '' && parseJson(text) === undefined
+
+async function readSettingsFile(files: Files, path: string | null, origin: 'global' | 'project'): Promise<{ raw: unknown; warning?: string }> {
+  if (!path) return { raw: undefined }
+  try {
+    const text = await files.read(path)
+    return isBrokenJson(text) ? { raw: undefined, warning: `${origin} settings: not valid JSON; ignored` } : { raw: parseJson(text) }
+  } catch (no) {
+    return { raw: undefined, warning: `${origin} settings: could not be read (${no instanceof Error ? no.message : String(no)}); ignored` }
+  }
+}
 
 export async function loadSettings(files: Files, paths: Paths): Promise<Loaded> {
-  const [global, project] = await Promise.all([readText(files, paths.global), readText(files, paths.project)])
-  return merge(parseJson(global), parseJson(project))
+  const [global, project] = await Promise.all([
+    readSettingsFile(files, paths.global, 'global'),
+    readSettingsFile(files, paths.project, 'project'),
+  ])
+  const loaded = merge(global.raw, project.raw)
+  const unread = [global.warning, project.warning].filter((w): w is string => w !== undefined)
+  return { ...loaded, warnings: [...unread, ...loaded.warnings] }
 }
 
 /** Writes `patch` over the global file's current content and returns the settings as now loaded. */
 export async function saveGlobal(files: Files, paths: Paths, patch: Partial<Settings>): Promise<Loaded> {
-  const previous = parseJson(await files.read(paths.global))
+  if (!paths.global) throw new Error('no home folder found, so there is no global settings file to write')
+  const text = await files.read(paths.global)
+  if (isBrokenJson(text)) throw new Error('the global settings file is not valid JSON; fix it by hand or run /reprompt reset')
+  const previous = parseJson(text)
   const next = { ...(isObject(previous) ? previous : {}), ...patch, version: 1 }
   await files.write(paths.global, `${JSON.stringify(next, null, 2)}\n`)
   return loadSettings(files, paths)

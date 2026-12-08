@@ -23,6 +23,9 @@ async function reload($: EngineInterface): Promise<Loaded> {
 
 /** A registered tool answers with text, so its JSON travels as a string. */
 const answer = (value: unknown) => ({ result: JSON.stringify(value) }) as never
+const message = (no: unknown) => (no instanceof Error ? no.message : String(no))
+// Subcommands that read or rewrite the history file: they stop when it cannot be read.
+const USES_HISTORY = new Set(['history', 'diff', 'iterate'])
 
 function project($: EngineInterface): Promise<string> {
   return $.session.root().catch(() => '')
@@ -71,30 +74,43 @@ export const register: Register = on => {
     const input = validEntry(e)
     if (typeof input === 'string') return answer({ saved: false, error: input })
     const { files, paths } = await where($)
-    const [loaded, root, now, all] = await Promise.all([reload($), project($), $.clock.now(), readHistory(files, paths.history)])
-    const entry = { at: new Date(now).toISOString(), project: root, ...input }
-    await writeHistory(files, paths.history, addEntry(all, entry, loaded.settings.historySize))
-    return answer({ saved: true })
+    try {
+      const [loaded, root, now, all] = await Promise.all([reload($), project($), $.clock.now(), readHistory(files, paths.history)])
+      const entry = { at: new Date(now).toISOString(), project: root, ...input }
+      await writeHistory(files, paths.history, addEntry(all, entry, loaded.settings.historySize))
+      return answer({ saved: true })
+    } catch (no) {
+      return answer({ saved: false, error: message(no) })
+    }
   })
 
   // /reprompt is the skill's own command: settings subcommands are answered here, at once;
   // a prompt (or none, for the previous message) and iterate go on to the skill.
   on('command.run', { command: 'reprompt:reprompt' }, async ($, e, next) => {
-    const { files, paths } = await where($)
-    const [loaded, decision, surfaces, history, root] = await Promise.all([
-      reload($),
-      read($, decisionAtom),
-      $.session.surfaces(),
-      readHistory(files, paths.history),
-      project($),
-    ])
-    const out = await execute(parse(e.args), { files, paths, loaded, decision, surfaces, history, project: root })
+    const shown = (text: string) => ({ text, isTextDisplayOnly: true }) as const
+    let out: Awaited<ReturnType<typeof execute>>
+    try {
+      const { files, paths } = await where($)
+      const parsed = parse(e.args)
+      const [loaded, decision, surfaces, history, root] = await Promise.all([
+        reload($),
+        read($, decisionAtom),
+        $.session.surfaces(),
+        readHistory(files, paths.history).catch((no: unknown) => new Error(message(no))),
+        project($),
+      ])
+      if (history instanceof Error && USES_HISTORY.has(parsed.kind)) return shown(`RePrompt: ${history.message}`)
+      const entries = history instanceof Error ? [] : history
+      out = await execute(parsed, { files, paths, loaded, decision, surfaces, history: entries, project: root })
+    } catch (no) {
+      return shown(`RePrompt: ${message(no)}`)
+    }
     if (out.skill) return next({ ...e, args: out.skill.args })
     if (out.loaded) {
       const fresh = out.loaded
       await update($, settingsAtom, () => fresh)
     }
-    return { text: out.text, isTextDisplayOnly: true }
+    return shown(out.text)
   })
 
   registerBand(on)

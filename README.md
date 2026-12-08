@@ -50,7 +50,7 @@ Without the mod there is no band, no Auto routing and no history. Ask for it in 
 
 - Type `/reprompt <your prompt>` to optimize one prompt.
 - Type `/reprompt` alone to optimize your previous message.
-- Turn on **Auto** to optimize every prompt that passes the filters. Auto never routes messages shorter than 15 characters, skip words such as "ok" or "thanks", slash commands, or messages that start with `>>`.
+- Turn on **Auto** to optimize every prompt that passes the filters. Auto never routes messages shorter than 15 characters, skip words such as "ok" or "thanks", slash commands, messages that start with `>>`, or messages typed while Claude is working.
 - After a run, type `/reprompt iterate <feedback>` to revise the last optimized prompt.
 
 ## Commands
@@ -110,7 +110,7 @@ A settings command typed while Claude is working waits for the turn to end, like
 }
 ```
 
-`auto`, `direct` and `mcp` are **global only**. A project file cannot set them, so a cloned repository cannot turn on Auto, skip your confirmation or widen MCP access. An invalid value falls back to its default, and `/reprompt status` shows a warning. The files are read again on every prompt, so hand edits apply at once.
+`auto`, `direct`, `mcp` and `bypass` are **global only**. A project file cannot set them, so a cloned repository cannot turn on Auto, skip your confirmation, widen MCP access or strip words from your prompts. `bypass` must be one to four symbols. An invalid value, or a file that is not valid JSON, is ignored with a warning in `/reprompt status`; the next layer applies (project, then global, then default). Commands and buttons refuse to rewrite a global file that is not valid JSON. The files are read again on every prompt, so hand edits apply at once.
 
 ## Security
 
@@ -141,7 +141,7 @@ The `calls:` line lists every `$` method the module reaches.
 - `mcp__reprompt__settings` is read-only. It returns the effective settings and any warnings.
 - `mcp__reprompt__record` writes one entry (original prompt, optimized prompt, channel, mode, coverage, your decision) to `history.json`. Nothing leaves your machine.
 
-**What reaches the model.** With Auto on, an eligible prompt gets a short hidden `<reprompt-route>` block that asks Claude to run the skill. Your text is not changed. `/reprompt` settings subcommands answer without a model turn and cost no tokens.
+**What reaches the model.** With Auto on, an eligible prompt gets a short hidden `<reprompt-route>` block that asks Claude to run the skill. Your text is not changed, except that a leading bypass prefix (`>>`) is removed. `/reprompt` settings subcommands answer without a model turn and cost no tokens.
 
 **Built-in security plugin.** Claude Code ships a security plugin that passes over the `skill.prompt` and `prompt.context` hooks of other plugins. RePrompt does not use those hooks. It hands settings to the skill through the read-only tool.
 

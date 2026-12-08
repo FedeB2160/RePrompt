@@ -8,6 +8,7 @@ export type RouteInput = {
   text: string
   command?: { name: string }
   isMeta?: boolean
+  turnId?: string
   origin: { kind: string; name?: string }
 }
 
@@ -34,6 +35,8 @@ export function decide(input: RouteInput, s: Settings, env: RouteEnv): Decision 
     return skip(rest === '' ? text : rest, 'bypass')
   }
   if (!s.auto) return skip(text, 'auto-off')
+  // Typed while Claude works: a correction or an answer that belongs to the running turn.
+  if (input.turnId) return skip(text, 'mid-turn')
 
   const word = clean.toLowerCase().replace(/[.!?…]+$/u, '')
   if (s.skip.some(w => w.toLowerCase() === word)) return skip(text, 'skip-word')

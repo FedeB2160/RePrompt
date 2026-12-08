@@ -64,11 +64,17 @@ const isEntry = (v: unknown): v is Entry =>
   typeof v === 'object' && v !== null && typeof (v as Entry).at === 'string' && typeof (v as Entry).project === 'string' &&
   typeof validEntry(v) !== 'string'
 
-export async function readHistory(files: Files, file: string): Promise<Entry[]> {
-  const raw = parseJson(await files.read(file))
-  return Array.isArray(raw) ? raw.filter(isEntry) : []
+/** Every project's entries; a missing file is empty. Rejects for a file it cannot read or parse, so nobody overwrites it. */
+export async function readHistory(files: Files, file: string | null): Promise<Entry[]> {
+  if (!file) throw new Error('no home folder found, so there is no history file')
+  const text = await files.read(file)
+  if (text === null || text.trim() === '') return []
+  const raw = parseJson(text)
+  if (!Array.isArray(raw)) throw new Error(`the history file ${file} is not a valid JSON list; RePrompt will not overwrite it`)
+  return raw.filter(isEntry)
 }
 
-export async function writeHistory(files: Files, file: string, all: Entry[]): Promise<void> {
+export async function writeHistory(files: Files, file: string | null, all: Entry[]): Promise<void> {
+  if (!file) throw new Error('no home folder found, so there is no history file')
   await files.write(file, `${JSON.stringify(all, null, 2)}\n`)
 }

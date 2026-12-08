@@ -114,7 +114,7 @@ Pure function `decide(input, config, env) → { route: 'auto' | null, reason, te
 
 Origin allowlist: `composer`, `bridge`; `sdk` only when a surface is attached (desktop app). Everything else, prompts sent by plugins included, is not routed.
 
-Also not routed: Auto off; `e.command` set or text starting with `/`; `e.isMeta`; no attached surface or `isHosted`; trimmed text shorter than `minLength`; text equal (case-insensitive, trimmed, trailing punctuation ignored) to a `skip` word; text starting with the `bypass` prefix (default `>>`, stripped before the prompt goes on).
+Also not routed: Auto off; a prompt typed while a turn runs (`e.turnId` set); `e.command` set or text starting with `/`; `e.isMeta`; no attached surface or `isHosted`; trimmed text shorter than `minLength`; text equal (case-insensitive, trimmed, trailing punctuation ignored) to a `skip` word; text starting with the `bypass` prefix (default `>>`, stripped before the prompt goes on).
 
 Every decision is stored in session state for `/reprompt diagnose`.
 
@@ -163,13 +163,13 @@ Schema v1 and defaults:
 | `mcp` | string[] | MCP servers the skill may read for context. **Global only.** |
 | `minLength` | 1–1000 | Shorter prompts are not routed. |
 | `skip` | string[] | Messages never routed. |
-| `bypass` | non-empty string | Prefix that skips routing. |
+| `bypass` | 1–4 symbols, no letters, digits or spaces | Prefix that skips routing. **Global only.** |
 | `superpowers` | bool | Hand off to superpowers when installed. |
 | `historySize` | 0–500 | Entries kept per project. |
 
 Rules:
 - Merge: defaults ← global ← project, key by key, except the global-only keys.
-- Validation on load: an invalid value falls back to the default and is reported by `/reprompt status`. Unknown keys are ignored.
+- Validation on load: an invalid value, or a file that is not valid JSON or cannot be read, is ignored with a warning in `/reprompt status`; the next layer applies. Unknown keys are ignored. Commands and buttons refuse to rewrite a global file that is not valid JSON. With no home folder there is no global file (never a path inside the project).
 - Read on `session.start` and on every `prompt.submit` (hand edits apply at once).
 - Commands and buttons always write the global file; when the project file overrides that key the reply says so.
 
@@ -254,7 +254,7 @@ Settings subcommands answer with `{ text, isTextDisplayOnly: true }`, without a 
 | `record` permission | served at `tool.call`, no prompt | ask each time; no history |
 | Edit choice | skill revises and presents again | fill the prompt box |
 | Minimum version | `>=2.1.335` (the tested API; older builds still load the skill, reject the mod) | 2.1.287 untestable |
-| Project override | `auto`, `direct`, `mcp` global only | every key overridable |
+| Project override | `auto`, `direct`, `mcp`, `bypass` global only | every key overridable |
 | Routing evals | covered by mod tests (eval runs are headless) | test-only routing switch |
 | Bypass prefix / hotkeys | `>>` (`!` is bash mode) / `a`, `d` | digits |
 | History storage | JSON file in the config folder | `$.store` |

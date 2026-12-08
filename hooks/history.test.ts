@@ -64,10 +64,22 @@ test('validEntry rejects incomplete or wrong records', () => {
   expect(typeof validEntry(null)).toBe('string')
 })
 
-test('readHistory of a missing or broken file is empty', async () => {
+test('readHistory of a missing file is empty', async () => {
   expect(await readHistory(memoryFiles(), '/h.json')).toEqual([])
-  expect(await readHistory(memoryFiles({ '/h.json': '{' }), '/h.json')).toEqual([])
-  expect(await readHistory(memoryFiles({ '/h.json': '{"a":1}' }), '/h.json')).toEqual([])
+  expect(await readHistory(memoryFiles({ '/h.json': '  ' }), '/h.json')).toEqual([])
+})
+
+const failure = (p: Promise<unknown>): Promise<string | null> => p.then(() => null, (e: unknown) => String(e))
+
+test('readHistory refuses a broken or unreadable file, so nobody overwrites it', async () => {
+  expect(await failure(readHistory(memoryFiles({ '/h.json': '[{"at":' }), '/h.json'))).toContain('history file')
+  expect(await failure(readHistory(memoryFiles({ '/h.json': '{"a":1}' }), '/h.json'))).toContain('history file')
+  const files = memoryFiles()
+  files.read = async () => {
+    throw new Error('read failed: EBUSY')
+  }
+  expect(await failure(readHistory(files, '/h.json'))).toContain('EBUSY')
+  expect(await failure(readHistory(memoryFiles(), null))).toContain('home folder')
 })
 
 test('writeHistory and readHistory round-trip, dropping malformed entries', async () => {

@@ -13,7 +13,13 @@ const LABEL: Record<Toggle, string> = { auto: 'Auto', direct: 'Direct' }
 
 async function flip($: EngineInterface, key: Toggle, current: boolean): Promise<void> {
   const { files, paths } = await where($)
-  const loaded = await saveGlobal(files, paths, { [key]: !current })
+  let loaded: Loaded
+  try {
+    loaded = await saveGlobal(files, paths, { [key]: !current })
+  } catch (no) {
+    $.ui.toast(`RePrompt: ${no instanceof Error ? no.message : String(no)}`)
+    return
+  }
   await update($, settingsAtom, () => loaded)
   $.ui.toast(`RePrompt ${LABEL[key]}: ${loaded.settings[key] ? 'ON' : 'OFF'}`)
 }

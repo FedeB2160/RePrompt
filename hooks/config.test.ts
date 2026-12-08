@@ -141,3 +141,53 @@ test('saveGlobal writes merged global JSON and returns the reload', async () => 
   expect(loaded.settings.auto).toBe(true)
   expect(loaded.settings.threshold).toBe(80)
 })
+
+const failure = (p: Promise<unknown>): Promise<string | null> => p.then(() => null, (e: unknown) => String(e))
+
+test('a project file cannot set the bypass prefix', () => {
+  const { values, warnings } = validate({ bypass: '!!' }, 'project')
+  expect(values).toEqual({})
+  expect(warnings).toEqual(['project settings: "bypass" can only be set globally; ignored'])
+})
+
+test('the bypass prefix is one to four symbols, never a word', () => {
+  for (const bad of ["Don't", 'no', 'a b', '!!!!!', ' >', '1']) {
+    expect(validate({ bypass: bad }, 'global').values).toEqual({})
+  }
+  for (const good of ['>>', ';;', '!', '//>>']) {
+    expect(validate({ bypass: good }, 'global').values).toEqual({ bypass: good })
+  }
+})
+
+test('a settings file that is not valid JSON gives a warning', async () => {
+  const loaded = await loadSettings(memoryFiles({ [PATHS.global]: '{ "threshold": 80, }' }), PATHS)
+  expect(loaded.settings.threshold).toBe(90)
+  expect(loaded.warnings).toEqual(['global settings: not valid JSON; ignored'])
+})
+
+test('a settings file that cannot be read gives a warning', async () => {
+  const files = memoryFiles()
+  files.read = async () => {
+    throw new Error('read failed: EBUSY')
+  }
+  const loaded = await loadSettings(files, PATHS)
+  expect(loaded.settings).toEqual(DESIGN_DEFAULTS)
+  expect(loaded.warnings.some(w => w.startsWith('global settings: could not be read'))).toBe(true)
+})
+
+test('saveGlobal refuses to overwrite a global file that is not valid JSON', async () => {
+  const broken = '{ "auto": true, "mcp": ["github"], }'
+  const files = memoryFiles({ [PATHS.global]: broken })
+  const error = await failure(saveGlobal(files, PATHS, { threshold: 80 }))
+  expect(error).toContain('not valid JSON')
+  expect(files.data[PATHS.global]).toBe(broken)
+})
+
+test('without a home folder there is no global file, so nothing lands in the project', async () => {
+  const paths = pathsFrom({}, '/repo')
+  expect(paths.global).toBe(null)
+  expect(paths.history).toBe(null)
+  const files = memoryFiles({ '.claude/reprompt/config.json': '{ "auto": true }' })
+  expect((await loadSettings(files, paths)).settings.auto).toBe(false)
+  expect(await failure(saveGlobal(files, paths, { auto: true }))).toContain('home folder')
+})
