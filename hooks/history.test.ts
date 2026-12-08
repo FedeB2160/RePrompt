@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { lineDiff } from './diff'
-import { addEntry, forProject, readHistory, validEntry, writeHistory } from './history'
+import { addEntry, forProject, MAX_HISTORY_CHARS, readHistory, validEntry, writeHistory } from './history'
 import type { Entry } from './history'
 import { memoryFiles } from './testing'
 
@@ -43,6 +43,14 @@ test('trims per project', () => {
   expect(forProject(all, 'P2').length).toBe(3)
   expect(forProject(all, 'P1')[0]?.original).toBe('original 54') // newest first
   expect(forProject(all, 'P2')[0]?.original).toBe('original 2')
+})
+
+test('the whole file stays within MAX_HISTORY_CHARS, oldest entries of any project first out', () => {
+  let all: Entry[] = []
+  for (let n = 0; n < 8; n++) all = addEntry(all, { ...entry(`P${n}`, n), original: 'x'.repeat(200_000) }, 50)
+  expect(JSON.stringify(all, null, 2).length).toBeLessThanOrEqual(MAX_HISTORY_CHARS)
+  expect(all[0]?.project).toBe('P7') // the newest stays
+  expect(all.some(e => e.project === 'P0')).toBe(false) // the oldest went
 })
 
 test('history size zero keeps nothing for that project', () => {

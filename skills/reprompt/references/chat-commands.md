@@ -41,7 +41,10 @@ range ("threshold must be 50-100"), and the previous value stays.
 
 ## Commands that need a host adapter
 
-Reply in one line that they are not available here, and why:
+On Claude Code with the RePrompt mod they are the mod's own commands: reply in
+one line that `/reprompt <the same words>` does it
+([host-claude-code.md](host-claude-code.md)). Without a host adapter, reply in
+one line that they are not available here, and why:
 
 - `reprompt auto on|off`: automatic routing needs a host that can route
   messages. Here, call RePrompt explicitly: `reprompt <text>`, or "optimize

@@ -24,6 +24,7 @@ async function reload($: EngineInterface): Promise<Loaded> {
 /** A registered tool answers with text, so its JSON travels as a string. */
 const answer = (value: unknown) => ({ result: JSON.stringify(value) }) as never
 const message = (no: unknown) => (no instanceof Error ? no.message : String(no))
+const shown = (text: string) => ({ text, isTextDisplayOnly: true }) as const
 // Subcommands that read or rewrite the history file: they stop when it cannot be read.
 const USES_HISTORY = new Set(['history', 'diff', 'iterate'])
 
@@ -87,7 +88,6 @@ export const register: Register = on => {
   // /reprompt is the skill's own command: settings subcommands are answered here, at once;
   // a prompt (or none, for the previous message) and iterate go on to the skill.
   on('command.run', { command: 'reprompt:reprompt' }, async ($, e, next) => {
-    const shown = (text: string) => ({ text, isTextDisplayOnly: true }) as const
     let out: Awaited<ReturnType<typeof execute>>
     try {
       const { files, paths } = await where($)
@@ -111,7 +111,10 @@ export const register: Register = on => {
       await update($, settingsAtom, () => fresh)
     }
     return shown(out.text)
-  })
+  }).catch((_, e, next) =>
+    // Without it a failed hook is skipped and the skill reads settings words ("direct on") as a prompt.
+    next.called ? next(e) : shown(`RePrompt: /reprompt failed (${next.error.message ?? next.error.kind}). Check /reprompt status before trying again.`),
+  )
 
   registerBand(on)
 }

@@ -89,7 +89,7 @@ Un comando di impostazione scritto mentre Claude lavora aspetta la fine del turn
 |---|---|
 | `~/.claude/reprompt/config.json` (o `$CLAUDE_CONFIG_DIR/reprompt/config.json`) | Globale. Comandi e pulsanti scrivono qui. |
 | `<progetto>/.claude/reprompt.json` | Progetto. Sovrascrive le chiavi globali una per una. |
-| `~/.claude/reprompt/history.json` | Cronologia, per progetto, dalla più recente. |
+| `~/.claude/reprompt/history.json` | Cronologia, per progetto, dalla più recente. Oltre circa 1 MB le voci più vecchie escono per prime. |
 
 ```json
 {

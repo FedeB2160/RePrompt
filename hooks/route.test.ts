@@ -28,6 +28,12 @@ test('slash commands are not routed', () => {
   expect(decide(typed('compact', { command: { name: 'compact' } }), ON, ENV).reason).toBe('command')
 })
 
+test('a path at the start is a prompt, not a slash command', () => {
+  expect(decide(typed('/src/app.ts crashes on load, fix it'), ON, ENV).reason).toBe('routed:auto')
+  expect(decide(typed('/notes.md needs a summary for the team'), ON, ENV).reason).toBe('routed:auto')
+  expect(decide(typed('/reprompt:reprompt make it shorter please'), ON, ENV).reason).toBe('command')
+})
+
 test('short prompts are not routed', () => {
   expect(decide(typed('fix the button'), ON, ENV).reason).toBe('too-short') // 14 characters
   expect(decide(typed('fix the buttons'), ON, ENV).reason).toBe('routed:auto') // 15 characters

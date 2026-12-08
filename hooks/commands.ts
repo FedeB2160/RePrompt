@@ -64,7 +64,9 @@ const NUMBERS: { [word: string]: { key: 'threshold' | 'rounds' | 'minLength'; mi
 
 /**
  * A command word followed by something that does not fit its grammar is a prompt to optimize:
- * "/reprompt help me write a cover letter" optimizes that text.
+ * "/reprompt help me write a cover letter" optimizes that text. A command word followed by one of
+ * its own values (on/off, a number, a mode, list/allow/deny, clear) is that command, so a wrong
+ * word count is an error: "/reprompt mcp allow my server".
  */
 export function parse(args: string): Parsed {
   const trimmed = args.trim()
@@ -75,25 +77,26 @@ export function parse(args: string): Parsed {
   const word = first.toLowerCase()
   const tail = trimmed.slice(first.length).trim()
   const one = rest.length === 1 ? rest[0]! : null
+  const v = rest[0]?.toLowerCase() ?? ''
   const prompt: Parsed = { kind: 'optimize', text: trimmed }
+  const usage = (form: string): Parsed => ({ kind: 'error', message: `use /reprompt ${form}; to optimize this text instead, type /reprompt -- <text>.` })
 
   if ((SIMPLE as readonly string[]).includes(word)) return rest.length === 0 ? ({ kind: word } as Parsed) : prompt
   if (word in TOGGLES) {
-    const v = one?.toLowerCase()
-    return v === 'on' || v === 'off' ? { kind: 'set', patch: { [TOGGLES[word]!]: v === 'on' } } : prompt
+    if (v !== 'on' && v !== 'off') return prompt
+    return one ? { kind: 'set', patch: { [TOGGLES[word]!]: v === 'on' } } : usage(`${word} on|off`)
   }
   if (word in NUMBERS) {
-    if (!one || !/^\d+$/.test(one)) return prompt
+    if (!/^\d+$/.test(v)) return prompt
     const { key, min, max } = NUMBERS[word]!
+    if (!one) return usage(`${word} <${min}-${max}>`)
     const n = Number(one)
     return n >= min && n <= max ? { kind: 'set', patch: { [key]: n } } : { kind: 'error', message: `${word} must be ${min}-${max}.` }
   }
   switch (word) {
     case 'mode':
-      if (!one) return prompt
-      return ['auto', 'run', 'export'].includes(one.toLowerCase())
-        ? { kind: 'set', patch: { mode: one.toLowerCase() as Settings['mode'] } }
-        : { kind: 'error', message: 'mode must be auto, run or export.' }
+      if (['auto', 'run', 'export'].includes(v)) return one ? { kind: 'set', patch: { mode: v as Settings['mode'] } } : usage('mode auto|run|export')
+      return one ? { kind: 'error', message: 'mode must be auto, run or export.' } : prompt
     case 'target':
       return one ? { kind: 'set', patch: { target: one.toLowerCase() === 'auto' ? null : one } } : prompt
     case 'lang':
@@ -110,14 +113,14 @@ export function parse(args: string): Parsed {
       return words.length ? { kind: 'set', patch: { skip: words } } : { kind: 'error', message: 'skip needs a comma-separated list of words.' }
     }
     case 'mcp': {
-      const op = rest[0]?.toLowerCase()
-      if (op === 'list' && rest.length === 1) return { kind: 'mcp', op: 'list' }
-      if ((op === 'allow' || op === 'deny') && rest.length === 2) return { kind: 'mcp', op, server: rest[1]! }
-      return prompt
+      if (v === 'list' && rest.length === 1) return { kind: 'mcp', op: 'list' }
+      if ((v === 'allow' || v === 'deny') && rest.length === 2) return { kind: 'mcp', op: v, server: rest[1]! }
+      return ['list', 'allow', 'deny'].includes(v) ? usage('mcp list|allow <server>|deny <server>') : prompt
     }
     case 'history':
       if (rest.length === 0) return { kind: 'history', clear: false }
-      return one?.toLowerCase() === 'clear' ? { kind: 'history', clear: true } : prompt
+      if (v !== 'clear') return prompt
+      return one ? { kind: 'history', clear: true } : usage('history [clear]')
     case 'iterate':
       return tail ? { kind: 'iterate', feedback: tail } : { kind: 'error', message: 'iterate needs your feedback: /reprompt iterate <feedback>.' }
   }

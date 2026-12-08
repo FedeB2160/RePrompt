@@ -97,7 +97,7 @@ Constraints: frontmatter `description` < 1024 characters and about triggers only
 
 - **Auto route**: with Auto on and a prompt that passes the filters (§6), the `prompt.submit` hook calls `next({ ...e, context: [...(e.context ?? []), routeBlock()] })`. The user's text on screen is unchanged; the model reads the block:
   `<reprompt-route mode="auto">Before acting on the user's message above, invoke the reprompt:reprompt skill on it. …</reprompt-route>`
-- **Manual run**: the plugin skill holds `/reprompt`. A `command.run` hook on `reprompt:reprompt` answers settings subcommands itself (display-only text, no model turn) and passes `/reprompt <text>`, bare `/reprompt` and `/reprompt iterate <feedback>` on to the skill with `next({ ...e, args })`. For iterate the arguments are a `<reprompt-route mode="iterate">` block with the last optimized prompt and the feedback.
+- **Manual run**: the plugin skill holds `/reprompt`. A `command.run` hook on `reprompt:reprompt` answers settings subcommands itself (display-only text, no model turn) and passes `/reprompt <text>`, bare `/reprompt` and `/reprompt iterate <feedback>` on to the skill with `next({ ...e, args })`. The hook carries a `.catch` that answers with an error, so a hook that fails never hands settings words ("direct on") to the skill as a prompt. For iterate the arguments are a `<reprompt-route mode="iterate">` block with the last optimized prompt and the feedback.
 - **Settings**: the mod registers a read-only tool `settings` (`mcp__reprompt__settings`), served in a `tool.call` hook. The skill calls it once before step 1 and gets `{ settings, warnings }` from the files as they are now.
 
 Rejected (some found in a live session, after the first design):
@@ -114,7 +114,7 @@ Pure function `decide(input, config, env) → { route: 'auto' | null, reason, te
 
 Origin allowlist: `composer`, `bridge`; `sdk` only when a surface is attached (desktop app). Everything else, prompts sent by plugins included, is not routed.
 
-Also not routed: Auto off; a prompt typed while a turn runs (`e.turnId` set); `e.command` set or text starting with `/`; `e.isMeta`; no attached surface or `isHosted`; trimmed text shorter than `minLength`; text equal (case-insensitive, trimmed, trailing punctuation ignored) to a `skip` word; text starting with the `bypass` prefix (default `>>`, stripped before the prompt goes on).
+Also not routed: Auto off; a prompt typed while a turn runs (`e.turnId` set); `e.command` set, or text whose first word is a command name (`/compact`; a path such as `/src/app.ts` is a prompt); `e.isMeta`; no attached surface or `isHosted`; trimmed text shorter than `minLength`; text equal (case-insensitive, trimmed, trailing punctuation ignored) to a `skip` word; text starting with the `bypass` prefix (default `>>`, stripped before the prompt goes on).
 
 Every decision is stored in session state for `/reprompt diagnose`.
 
@@ -193,7 +193,7 @@ Never `$.http`, `$.process`, `$.model`, `$.store`.
 
 ## 9. History (`history.ts`)
 
-The mod registers a model-callable tool `record` with `$.tool.register` and serves it in a `tool.call` hook (answering there skips the permission check, so no prompt appears, also in plan mode; declared in the README). Input: `{ original, optimized, channel, mode, coverage, decision }` where `decision` ∈ `run`/`export`/`original`/`cancel`. Stored in `<config dir>/reprompt/history.json`, keyed by project root, newest first, at most `historySize` per project. Without the mod (Claude Desktop chat) there is no history and the skill says so when asked.
+The mod registers a model-callable tool `record` with `$.tool.register` and serves it in a `tool.call` hook (answering there skips the permission check, so no prompt appears, also in plan mode; declared in the README). Input: `{ original, optimized, channel, mode, coverage, decision }` where `decision` ∈ `run`/`export`/`original`/`cancel`. Stored in `<config dir>/reprompt/history.json`, keyed by project root, newest first, at most `historySize` per project. The whole file stays within 1 Mi characters (at most 3 MiB of UTF-8, below the 4 MiB `$.fs` limit): past it the oldest entries of any project go first. Without the mod (Claude Desktop chat) there is no history and the skill says so when asked.
 
 ## 10. Band (`band.tsx`)
 
@@ -203,11 +203,13 @@ The mod registers a model-callable tool `record` with `$.tool.register` and serv
 RePrompt   [a] Auto: ON    [d] Direct: OFF
 ```
 
-Buttons show state in their label, `variant="primary"` when on, `hotkey` `a` and `d`. Hotkeys work while the band holds focus (ctrl+x tab, or a click); digits are avoided because a bare digit in an empty prompt box would press a band button. Hidden when `e.props.hasSurvey`. Reads the `config` atom. The types say `AbovePrompt` is raised on every attached surface including VS Code; this is verified by hand, with the commands as fallback.
+Buttons show state in their label, `variant="primary"` when on, `hotkey` `a` and `d`. Hotkeys work while the band holds focus (ctrl+x tab, or a click); digits are avoided because a bare digit in an empty prompt box would press a band button. Hidden when `e.props.hasSurvey`. Reads the `config` atom; a press re-reads the global file and flips the value found there, which another session may have changed. The types say `AbovePrompt` is raised on every attached surface including VS Code; this is verified by hand, with the commands as fallback.
 
 ## 11. Commands (`/reprompt`)
 
 Settings subcommands answer with `{ text, isTextDisplayOnly: true }`, without a model turn. Typed while a turn runs, they wait for it to end like any slash command.
+
+A subcommand word followed by one of its own values (`on`/`off`, a number, a mode, `list`/`allow`/`deny`, `clear`) is that subcommand: a wrong word count is an error that names the `--` escape (`/reprompt mcp allow my server`). Followed by anything else it is a prompt (`/reprompt help me write a cover letter`). Subcommands that take a free name (`target`, `brand`, `bypass`, `lang`) and the bare ones (`help`, `status`, …) become a prompt with extra words.
 
 | Command | Effect |
 |---|---|

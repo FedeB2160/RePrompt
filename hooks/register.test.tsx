@@ -151,6 +151,20 @@ test('/reprompt status answers without running the skill', async ($, on) => {
   expect(r.text).not.toContain('SKILL')
 })
 
+test('/reprompt answers with an error, and runs nothing, when its hook fails', async ($, on) => {
+  world(on)
+  // Publishing the saved settings is refused, so the hook fails after its own try.
+  on('state.set', (_, e, next) =>
+    (e as { value?: { settings?: { direct?: boolean } } | null }).value?.settings?.direct ? ({ deny: 'refused' } as never) : next(e))
+  await start($)
+
+  const r = await $.command.run({ command: 'reprompt:reprompt', args: 'direct on' } as never)
+
+  expect(r.text).not.toContain('SKILL')
+  expect(r.text).toContain('RePrompt:')
+  expect(r.isTextDisplayOnly).toBe(true)
+})
+
 test('/reprompt <text> runs the skill on the text, even with Auto off', async ($, on) => {
   world(on)
   await start($)
@@ -188,6 +202,19 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await ui.unmount()
   })
 }
+
+test('a band press flips the value in the file, not the one last drawn', async ($, on) => {
+  const files = world(on, { [GLOBAL]: '{ "version": 1, "auto": false }' })
+  await start($)
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  files.set(GLOBAL, '{ "version": 1, "auto": true }') // another session turned Auto on
+  await ui.press({ key: 'auto' })
+
+  expect(JSON.parse(files.get(GLOBAL)!).auto).toBe(false)
+  expect(files.get(TOAST)).toBe('RePrompt Auto: OFF')
+  await ui.unmount()
+})
 
 test('band hides under a survey', async ($, on) => {
   world(on)

@@ -89,7 +89,7 @@ A settings command typed while Claude is working waits for the turn to end, like
 |---|---|
 | `~/.claude/reprompt/config.json` (or `$CLAUDE_CONFIG_DIR/reprompt/config.json`) | Global. Commands and buttons write here. |
 | `<project>/.claude/reprompt.json` | Project. Overrides global keys one by one. |
-| `~/.claude/reprompt/history.json` | History, per project, newest first. |
+| `~/.claude/reprompt/history.json` | History, per project, newest first. Past about 1 MB the oldest entries go first. |
 
 ```json
 {
