@@ -60,6 +60,7 @@ yourself.
 |---|---|---|
 | `threshold` | 90 | Coverage needed before writing. |
 | `rounds` | 3 | Maximum question rounds; then assume and declare. |
+| `hops` | 3 | Hops between channels per run; 0 = one channel, never more than 6. |
 | `mode` | `auto` | `run` here, `export` for another AI, `auto` = decide from the request. |
 | `target` | null | Default export target. |
 | `lang` | `auto` | Language of the optimized prompt. |
@@ -87,7 +88,8 @@ Details and the language and brand rules: core.md, *Settings and defaults*.
 
 When the channel is unclear and changes everything, ask it first. When part of
 the prompt belongs to another channel, follow core.md, *Channel orchestration*
-(at most 2 hops, never back to a channel already in the chain).
+(at most `hops` hops, never more than 6; revisit a channel only after the
+prompt changed; stop at a pass that changes nothing; declare the chain).
 
 ## The flow
 
@@ -194,8 +196,9 @@ Rubric (before → after): clarity 2→5, context 1→4, specificity 2→4, cons
 Run, Edit, Use original or Cancel?
 ````
 
-Optional lines go between the rubric and the question: model and effort
-(core.md, *Model, effort and parameters*), other channels used, the
+Optional lines go between the rubric and the question: the Channels line
+when other channels were used ("Channels: claude-design → text-chat (1 hop)"),
+model and effort (core.md, *Model, effort and parameters*), the
 `{{variables}}` list. In export mode add "For <target>. Nothing was run." and
 offer Done instead of Run. With a question tool, the four choices are its
 options; the prompt itself still appears in the message.

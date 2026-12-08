@@ -99,8 +99,9 @@ The skill to create often concerns **another domain** already covered here (a
 skill for [image](image.md) prompts, for [agent design](agent-design.md), for
 [Claude Design](claude-design.md)…). In that case you can consult the relevant
 channel to calibrate structure and examples, following the anti-loop rules in
-[core.md](../core.md), *Channel orchestration* (at most 2 hops, no return to a
-channel already used in the chain).
+[core.md](../core.md), *Channel orchestration* (at most `hops` hops, never more
+than 6; revisit a channel only after the prompt changed; stop at a pass that
+changes nothing).
 
 ## Example
 
