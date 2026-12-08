@@ -27,6 +27,7 @@ export type Ctx = {
   decision: Decision | null
   /** The current or last run's channel chain. */
   trail: Trail | null
+  now: number
   surfaces: readonly string[]
   history: Entry[] // every project's, newest first
   project: string
@@ -232,7 +233,7 @@ export async function execute(p: Parsed, ctx: Ctx): Promise<Outcome> {
     case 'diagnose': {
       const d = ctx.decision
       const run = ctx.trail?.chain.length ? `
-Last run: ${trailSummary(ctx.trail)}.` : ''
+Last run: ${trailSummary(ctx.trail, ctx.now)}.` : ''
       if (!d) return { text: `RePrompt: No prompt seen yet in this session.${run}` }
       const why = REASONS[d.reason] ?? (d.reason.startsWith('origin:') ? `not routed: it came from ${d.reason.slice(7)}, not from you` : d.reason)
       const detail = d.reason === 'too-short' ? ` (${ctx.loaded.settings.minLength} characters)` : ''

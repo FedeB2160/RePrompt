@@ -70,8 +70,14 @@ export function forProject(all: Entry[], project: string): Entry[] {
 
 const isEntry = (v: unknown): v is Entry =>
   typeof v === 'object' && v !== null && typeof (v as Entry).at === 'string' && typeof (v as Entry).project === 'string' &&
-  typeof validEntry(v) !== 'string' &&
-  ((v as Entry).chain === undefined || (Array.isArray((v as Entry).chain) && (v as Entry).chain!.every(c => typeof c === 'string')))
+  typeof validEntry(v) !== 'string'
+
+/** A bad chain costs only the chain, not the hand-edited entry around it. */
+function withGoodChain(e: Entry): Entry {
+  if (e.chain === undefined || (Array.isArray(e.chain) && e.chain.every(c => typeof c === 'string'))) return e
+  const { chain: _bad, ...rest } = e
+  return rest
+}
 
 /** Every project's entries; a missing file is empty. Rejects for a file it cannot read or parse, so nobody overwrites it. */
 export async function readHistory(files: Files, file: string | null): Promise<Entry[]> {
@@ -80,7 +86,7 @@ export async function readHistory(files: Files, file: string | null): Promise<En
   if (text === null || text.trim() === '') return []
   const raw = parseJson(text)
   if (!Array.isArray(raw)) throw new Error(`the history file ${file} is not a valid JSON list; RePrompt will not overwrite it`)
-  return raw.filter(isEntry)
+  return raw.filter(isEntry).map(withGoodChain)
 }
 
 export async function writeHistory(files: Files, file: string | null, all: Entry[]): Promise<void> {

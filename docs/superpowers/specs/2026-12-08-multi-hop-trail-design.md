@@ -134,8 +134,11 @@ Refusal reasons, checked in this order on a `channel` call after the first:
 2. `changed: false` → chain stops (`stopped: "no change"`), refused: "the last
    pass changed nothing: merge and go on";
 3. same as the current channel → "already in <channel>";
-4. hops used ≥ limit → `stopped: "budget"`, refused with the budget line;
-5. chain already stopped → "the chain has ended (<why>)".
+4. chain already stopped → "the chain has ended (<why>)";
+5. hops used ≥ limit → `stopped: "budget"`, refused with the budget line.
+
+(Revised 2026-12-08: the stopped check comes before the budget, so a chain
+that ended with no change says so even when the budget is also used.)
 
 A refused hop records nothing in the chain. Phase, coverage, round and `hops`
 are applied on any call, refused or not, before the checks.
@@ -145,7 +148,11 @@ skill": the skill moved on without a no-change signal).
 
 **Run boundaries.**
 - A `mcp__reprompt__settings` call starts a run: the trail resets to empty with
-  `limit = min(settings.hops, 6)`.
+  `limit = min(settings.hops, 6)`. Revised 2026-12-08: not while the current run
+  has a trail that is not recorded and no user prompt came since; a second call
+  in the same run keeps chain and budget.
+- Revised 2026-12-08: `hops` lowers the limit at any time but raises it only
+  before the first hop.
 - A `channel` call with no trail, or with a finished one, starts a run the same
   way (the model may skip the settings call).
 - A `mcp__reprompt__record` call ends the run: the chain is copied into the

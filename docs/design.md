@@ -195,7 +195,7 @@ Never `$.http`, `$.process`, `$.model`, `$.store`.
 
 ## 9. History (`history.ts`)
 
-The mod registers a model-callable tool `record` with `$.tool.register` and serves it in a `tool.call` hook (answering there skips the permission check, so no prompt appears, also in plan mode; declared in the README). Input: `{ original, optimized, channel, mode, coverage, decision }` where `decision` ∈ `run`/`export`/`original`/`cancel`. The mod adds `chain` (the run's channels, main first) from the trail (§16); older entries have none. Stored in `<config dir>/reprompt/history.json`, keyed by project root, newest first, at most `historySize` per project. The whole file stays within 1 Mi characters (at most 3 MiB of UTF-8, below the 4 MiB `$.fs` limit): past it the oldest entries of any project go first. Without the mod (Claude Desktop chat) there is no history and the skill says so when asked.
+The mod registers a model-callable tool `record` with `$.tool.register` and serves it in a `tool.call` hook (answering there skips the permission check, so no prompt appears, also in plan mode; declared in the README). Input: `{ original, optimized, channel, mode, coverage, decision }` where `decision` ∈ `run`/`export`/`original`/`cancel`. The mod adds `chain` (the run's channels, main first) from the trail (§16); older entries have none, and a malformed one is dropped without dropping the entry. Stored in `<config dir>/reprompt/history.json`, keyed by project root, newest first, at most `historySize` per project. The whole file stays within 1 Mi characters (at most 3 MiB of UTF-8, below the 4 MiB `$.fs` limit): past it the oldest entries of any project go first. Without the mod (Claude Desktop chat) there is no history and the skill says so when asked.
 
 ## 10. Band (`band.tsx`)
 
@@ -231,7 +231,7 @@ A subcommand word followed by one of its own values (`on`/`off`, a number, a mod
 | `/reprompt history [clear]`, `diff` | history; line diff (LCS) of the latest entry |
 | `/reprompt status` | effective settings, their source, surfaces, warnings |
 | `/reprompt reset` | global settings back to defaults |
-| `/reprompt diagnose` | why RePrompt routed or skipped the last prompt; the last run's chain and why it stopped |
+| `/reprompt diagnose` | why RePrompt routed or skipped the last prompt; the last run's chain and why it stopped (`unfinished` for a run never recorded) |
 | `/reprompt help` | usage |
 
 ## 12. Surfaces
@@ -280,6 +280,6 @@ Design: [superpowers/specs/2026-12-08-multi-hop-trail-design.md](superpowers/spe
 
 The skill may refine part of a prompt in other channels. The rule (core.md, *Channel orchestration*): the main channel opens the chain; each move to another channel is a hop; at most `hops` per run (default 3; a value the user writes for the run wins), never more than 6; never the channel you are in; a revisit only after the prompt changed; the chain ends at a pass that changes nothing; the final merge into the main channel is not a hop.
 
-The mod enforces it with a served tool `trail` (`mcp__reprompt__trail`, no permission prompt). Input: `channel`, `changed`, `hops`, `phase` (`context`/`questions`/`writing`/`confirm`), `coverage`, `round`. It answers `{ ok: true, hop, limit, chain }` or `{ ok: false, reason }`, refusing in this order: `changed` missing; `changed: false` (stops the chain, `no change`); the current channel; the budget used (stops it, `budget`); a chain already stopped. A `settings` call starts a new trail; `record` copies the chain into the history entry and ends it; only those two bound a run. The band and the dialog line show a trail only when it was reported since the user's last prompt and within 30 minutes, so an abandoned run decorates nothing; its age never restarts the budget.
+The mod enforces it with a served tool `trail` (`mcp__reprompt__trail`, no permission prompt). Input: `channel`, `changed`, `hops`, `phase` (`context`/`questions`/`writing`/`confirm`), `coverage`, `round`. It answers `{ ok: true, hop, limit, chain }` or `{ ok: false, reason }`, refusing in this order: `changed` missing; `changed: false` (stops the chain, `no change`); the current channel; a chain already stopped; the budget used (stops it, `budget`). `hops` lowers the budget at any time but raises it only before the first hop, so a run cannot buy itself one more pass. A `settings` call starts a new trail, unless the current run has one that is not recorded and no user prompt came since: a second call in the same run keeps the chain and budget; `record` copies the chain into the history entry and ends it; only those two bound a run. The band and the dialog line show a trail only when it was reported since the user's last prompt and within 30 minutes, so an abandoned run decorates nothing; its age never restarts the budget.
 
 The trail is a `trail` atom in session state. It is shown in the band (§10), as a `$.ui.notice` line on an `AskUserQuestion` dialog while a run is active (the band yields to the dialog), in `/reprompt history` rows and in `/reprompt diagnose`. `changed` is self-reported; the cap of 6 bounds a model that always says true.

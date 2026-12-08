@@ -77,10 +77,11 @@ export const register: Register = on => {
     return next(e)
   })
 
-  // The skill calls settings once at the start of every run: a new run, a new chain.
+  // The skill calls settings at the start of every run: a new chain, unless this run already has one
+  // (not recorded, no user prompt since), which a second call must not reset to a fresh budget.
   on('tool.call', { tool: 'mcp__reprompt__settings' }, async $ => {
     const [loaded, now] = await Promise.all([reload($), $.clock.now()])
-    await update($, trailAtom, () => startTrail(loaded.settings.hops, now))
+    await update($, trailAtom, t => (t && !t.done && !t.quiet ? t : startTrail(loaded.settings.hops, now)))
     return answer({ settings: loaded.settings, warnings: loaded.warnings })
   })
 
@@ -127,17 +128,18 @@ export const register: Register = on => {
     try {
       const { files, paths } = await where($)
       const parsed = parse(e.args)
-      const [loaded, decision, trail, surfaces, history, root] = await Promise.all([
+      const [loaded, decision, trail, surfaces, history, root, now] = await Promise.all([
         reload($),
         read($, decisionAtom),
         read($, trailAtom),
         $.session.surfaces(),
         readHistory(files, paths.history).catch((no: unknown) => new Error(message(no))),
         project($),
+        $.clock.now(),
       ])
       if (history instanceof Error && USES_HISTORY.has(parsed.kind)) return shown(`RePrompt: ${history.message}`)
       const entries = history instanceof Error ? [] : history
-      out = await execute(parsed, { files, paths, loaded, decision, trail, surfaces, history: entries, project: root })
+      out = await execute(parsed, { files, paths, loaded, decision, trail, now, surfaces, history: entries, project: root })
     } catch (no) {
       return shown(`RePrompt: ${message(no)}`)
     }

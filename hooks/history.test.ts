@@ -98,9 +98,9 @@ test('writeHistory and readHistory round-trip, dropping malformed entries', asyn
   expect(await readHistory(files, '/h.json')).toEqual([entry('P1', 2)])
 })
 
-test('an entry with a chain round-trips; a bad chain is dropped; one without stays valid', async () => {
+test('an entry with a chain round-trips; a bad chain drops only the chain; one without stays valid', async () => {
   const files = memoryFiles()
   const chained = { ...entry('P1', 1), chain: ['coding', 'text-chat'] }
-  files.data['/h.json'] = JSON.stringify([chained, { ...entry('P1', 2), chain: 'coding' }, entry('P1', 3)])
-  expect(await readHistory(files, '/h.json')).toEqual([chained, entry('P1', 3)])
+  files.data['/h.json'] = JSON.stringify([chained, { ...entry('P1', 2), chain: 'coding' }, { ...entry('P1', 4), chain: [7] }, entry('P1', 3)])
+  expect(await readHistory(files, '/h.json')).toEqual([chained, entry('P1', 2), entry('P1', 4), entry('P1', 3)])
 })

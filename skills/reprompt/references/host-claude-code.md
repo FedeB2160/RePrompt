@@ -47,7 +47,8 @@ orchestration*). Call `mcp__reprompt__trail`:
   questions. When the chain ends at a pass that changed nothing, add
   `"changed": false` to the next phase call.
 - **`"hops": <n>`** only when the user set a budget for this run or typed one
-  in chat in this conversation; the mod clamps it to 0–6.
+  in chat in this conversation; the mod clamps it to 0–6 and raises the budget
+  only before the first hop.
 
 The answer is `{ "ok": true, "hop", "limit", "chain" }` or `{ "ok": false,
 "reason" }`. On `ok: false` do not hop: merge into the main channel, go on,

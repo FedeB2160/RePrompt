@@ -93,6 +93,7 @@ function ctx(over: Partial<Ctx> = {}): Ctx {
     loaded: merge(undefined, undefined),
     decision: null,
     trail: null,
+    now: 0,
     surfaces: ['terminal'],
     history: [],
     project: '/repo',
@@ -216,6 +217,12 @@ test('history rows show the chain when there is one', async () => {
 })
 
 const TRAIL = { limit: 3, chain: ['coding', 'text-chat'], stopped: null, phase: 'writing', coverage: null, round: null, done: false, quiet: false, at: 0 } as const
+
+test('diagnose calls an abandoned run unfinished, not running', async () => {
+  const out = await execute(parse('diagnose'), ctx({ trail: { ...TRAIL, chain: [...TRAIL.chain], quiet: true } }))
+  expect(out.text).toContain('unfinished')
+  expect(out.text).not.toContain('running')
+})
 
 test('diagnose adds the last run chain', async () => {
   const withDecision = await execute(parse('diagnose'), ctx({ decision: { route: null, reason: 'too-short', text: 'fix it' }, trail: { ...TRAIL, chain: [...TRAIL.chain] } }))

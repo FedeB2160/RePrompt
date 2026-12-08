@@ -66,7 +66,8 @@ export function step(t: Trail | null, input: TrailInput, now: number, defaultLim
   if (input.phase !== undefined) next.phase = input.phase
   if (input.coverage !== undefined) next.coverage = input.coverage
   if (input.round !== undefined) next.round = input.round
-  if (input.hops !== undefined) next.limit = Math.max(clamp(input.hops), used(next))
+  // A run's budget may rise only before its first hop: "one more hop" mid-run is the loop the cap exists for.
+  if (input.hops !== undefined) next.limit = Math.max(Math.min(clamp(input.hops), used(next) === 0 ? HOPS_CAP : next.limit), used(next))
 
   const refuse = (reason: string) => ({ trail: next, answer: { ok: false, reason } as TrailAnswer })
   const accept = () => ({ trail: next, answer: { ok: true, hop: used(next), limit: next.limit, chain: [...next.chain] } as TrailAnswer })
@@ -84,11 +85,11 @@ export function step(t: Trail | null, input: TrailInput, now: number, defaultLim
     return refuse('the last pass changed nothing: merge into the main channel and go on')
   }
   if (input.channel === current) return refuse(`already in ${current}`)
+  if (next.stopped !== null) return refuse(`the chain has ended (${next.stopped})`)
   if (used(next) >= next.limit) {
-    next.stopped ??= 'budget'
+    next.stopped = 'budget'
     return refuse(`hop budget used (${used(next)} of ${next.limit}): merge into the main channel and go on`)
   }
-  if (next.stopped !== null) return refuse(`the chain has ended (${next.stopped})`)
   next.chain = [...next.chain, input.channel]
   return accept()
 }
@@ -107,8 +108,8 @@ export function trailText(t: Trail): string {
 }
 
 /** The whole chain and why it ended, for /reprompt diagnose. */
-export function trailSummary(t: Trail): string {
-  const end = t.stopped ? `stopped: ${t.stopped}` : t.done ? 'ended by the skill' : 'running'
+export function trailSummary(t: Trail, now: number): string {
+  const end = t.stopped ? `stopped: ${t.stopped}` : t.done ? 'ended by the skill' : isActive(t, now) ? 'running' : 'unfinished'
   const where = [t.phase && `phase ${t.phase}`, t.coverage !== null && `coverage ${t.coverage}%`].filter(Boolean).join(', ')
   return `${t.chain.join(' → ')} (${used(t)} of ${t.limit} hops; ${end}${where ? `; ${where}` : ''})`
 }

@@ -63,6 +63,18 @@ test('the budget is enforced', () => {
   expect(r.trail.chain).toEqual(['coding', 'text-chat'])
 })
 
+test('hops input never raises the budget after the first hop', () => {
+  const r = run(3, { channel: 'a' }, { channel: 'b', changed: true }, { phase: 'writing', hops: 6 })
+  expect(r.trail.limit).toBe(3)
+  expect(run(3, { channel: 'a' }, { channel: 'b', changed: true }, { phase: 'writing', hops: 1 }).trail.limit).toBe(1)
+})
+
+test('a chain that ended with no change says so even when the budget is also used', () => {
+  const r = run(1, { channel: 'a' }, { channel: 'b', changed: true }, { phase: 'writing', changed: false }, { channel: 'c', changed: true })
+  expect(r.answer.reason).toContain('the chain has ended (no change)')
+  expect(r.trail.stopped).toBe('no change')
+})
+
 test('a budget of zero allows the main channel only', () => {
   const r = run(0, { channel: 'coding' }, { channel: 'text-chat', changed: true })
   expect(r.answer.reason).toContain('hop budget used (0 of 0)')
@@ -70,6 +82,7 @@ test('a budget of zero allows the main channel only', () => {
 
 test('hops input raises and lowers within 0-6, never under the hops used', () => {
   expect(run(3, { channel: 'coding', hops: 9 }).trail.limit).toBe(6)
+  expect(run(3, { channel: 'coding', hops: 5 }).trail.limit).toBe(5)
   const two = run(3, { channel: 'a' }, { channel: 'b', changed: true }, { channel: 'c', changed: true }, { phase: 'writing', hops: 0 })
   expect(two.trail.limit).toBe(2)
   expect(run(3, { channel: 'coding', hops: -4 }).trail.limit).toBe(0)
@@ -143,7 +156,9 @@ test('trailText shows the current channel and the 3 before it', () => {
 
 test('trailSummary names the chain, the hops and why it stopped', () => {
   const base = { chain: ['coding', 'text-chat', 'claude-design'], limit: 3, phase: 'confirm' as const, coverage: 95 }
-  expect(trailSummary(trail({ ...base, stopped: 'no change' }))).toBe('coding → text-chat → claude-design (2 of 3 hops; stopped: no change; phase confirm, coverage 95%)')
-  expect(trailSummary(trail({ ...base, done: true }))).toContain('(2 of 3 hops; ended by the skill;')
-  expect(trailSummary(trail({ ...base }))).toContain('(2 of 3 hops; running;')
+  expect(trailSummary(trail({ ...base, stopped: 'no change' }), 0)).toBe('coding → text-chat → claude-design (2 of 3 hops; stopped: no change; phase confirm, coverage 95%)')
+  expect(trailSummary(trail({ ...base, done: true }), 0)).toContain('(2 of 3 hops; ended by the skill;')
+  expect(trailSummary(trail({ ...base, at: 0 }), 1000)).toContain('(2 of 3 hops; running;')
+  expect(trailSummary(trail({ ...base, at: 0 }), IDLE_MS + 1)).toContain('(2 of 3 hops; unfinished;')
+  expect(trailSummary(trail({ ...base, quiet: true }), 0)).toContain('(2 of 3 hops; unfinished;')
 })

@@ -311,16 +311,31 @@ test('trail tool refuses malformed input', async ($, on) => {
   expect(parsed(r).reason).toContain('channel')
 })
 
-test('a settings call starts a new run', async ($, on) => {
+test('a settings call after a new prompt starts a new run', async ($, on) => {
   world(on)
   await start($)
 
   await trail($, { channel: 'coding' })
   await trail($, { channel: 'text-chat', changed: true })
+  await $.prompt.submit({ text: 'something else entirely, please', origin: composer, wait: true })
   await $.tool.call({ tool: 'mcp__reprompt__settings' } as never)
   const r = await trail($, { channel: 'image' })
 
   expect(parsed(r).chain).toEqual(['image'])
+})
+
+test('a second settings call in the same run keeps the chain and budget', async ($, on) => {
+  world(on, { [GLOBAL]: '{ "version": 1, "hops": 1 }' })
+  await start($)
+
+  await $.tool.call({ tool: 'mcp__reprompt__settings' } as never)
+  await trail($, { channel: 'coding' })
+  await trail($, { channel: 'text-chat', changed: true })
+  await $.tool.call({ tool: 'mcp__reprompt__settings' } as never)
+  const r = await trail($, { channel: 'image', changed: true })
+
+  expect(parsed(r).ok).toBe(false)
+  expect(parsed(r).reason).toContain('hop budget used (1 of 1)')
 })
 
 test('record saves the chain and ends the run', async ($, on) => {
