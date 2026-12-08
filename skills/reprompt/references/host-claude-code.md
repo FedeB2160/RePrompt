@@ -31,6 +31,33 @@ is loaded:
   [chat-commands.md](chat-commands.md) says, and add one line that
   `/reprompt <the same words>` makes it permanent.
 
+## Channel chain: `mcp__reprompt__trail`
+
+The mod keeps the run's chain of channels, shows it to the user (in the band
+and on your question dialogs) and enforces the hop budget (core.md, *Channel
+orchestration*). Call `mcp__reprompt__trail`:
+
+- **Entering the main channel**, right after step 1: `{ "channel": "<name>" }`,
+  the channel file name without `.md` (e.g. `claude-design`).
+- **At every hop**, before you consult the other channel:
+  `{ "channel": "<name>", "changed": true | false }`, where `changed` says
+  whether the pass you just finished changed the prompt.
+- **At every phase change**: `{ "phase": "context" | "questions" | "writing" |
+  "confirm" }`, with `"coverage"` (your estimate) and `"round"` during
+  questions. When the chain ends at a pass that changed nothing, add
+  `"changed": false` to the next phase call.
+- **`"hops": <n>`** only when the user set a budget for this run or typed one
+  in chat in this conversation; the mod clamps it to 0–6.
+
+The answer is `{ "ok": true, "hop", "limit", "chain" }` or `{ "ok": false,
+"reason" }`. On `ok: false` do not hop: merge into the main channel, go on,
+and put the reason in the Channels line ("stopped: budget"). Never call it to
+probe the budget, and never hop around a refusal by reading the channel file
+anyway.
+
+If the tool does not exist (no mod), skip these calls; the rule in core.md
+still applies.
+
 ## How this skill was started
 
 - **`/reprompt <text>`**: the user ran this skill's own command. Its arguments
