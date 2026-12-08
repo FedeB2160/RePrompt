@@ -15,6 +15,7 @@ RePrompt ("Refactor Prompt") riscrive il tuo prompt prima che Claude lo usi. Chi
 
 - **Skill `reprompt`.** Classifica la richiesta, legge il contesto che trova (CLAUDE.md, file aperti, memoria) e dichiara la copertura in una riga. Sotto la soglia (90% di default) fa fino a tre domande per giro, ognuna con un default che puoi accettare. Poi scrive il prompt, lo controlla una volta con una breve rubrica e ti chiede di scegliere **Esegui**, **Modifica**, **Usa l'originale** o **Annulla**. Un prompt già buono resta com'è.
 - **Fascia sopra il prompt** (mod di Claude Code). **Auto** passa ogni prompt idoneo a RePrompt. **Direct** salta la conferma finale. Clicca un pulsante, oppure porta il fuoco sulla fascia e premi `a` o `d`.
+- **Canali, in una catena limitata.** Quando una parte del prompt appartiene a un altro canale (i testi dentro un design, un'immagine dentro una skill), la skill la rifinisce lì e torna indietro. Al massimo `hops` passaggi per esecuzione (3 di default, mai più di 6); un canale si rivisita solo dopo che il prompt è cambiato, e la catena si ferma a un passaggio che non cambia nulla. La mod fa rispettare il budget e la fascia mostra la catena: `coding → ▸text-chat · hop 1/3 · writing`. Mentre è aperta una finestra di domande, la stessa riga compare sulla finestra.
 - **Comandi `/reprompt`.** I sottocomandi delle impostazioni rispondono subito, senza un turno del modello.
 - **Esecuzione o export.** Esegui il prompt qui, oppure esportalo per un'altra AI (modelli di immagini, altri modelli di chat, agenti) senza eseguire nulla.
 - **Passaggio a superpowers.** Se [superpowers](https://github.com/obra/superpowers) è installato, i compiti di sviluppo passano alle sue skill di brainstorming o di pianificazione, e i bug al debugging sistematico.
@@ -65,6 +66,7 @@ Senza la mod non ci sono la fascia, l'instradamento Auto né la cronologia. Chie
 | `/reprompt direct on\|off` | Esegue il prompt ottimizzato senza chiedere conferma. |
 | `/reprompt threshold <50-100>` | Copertura da raggiungere prima di scrivere (default 90). |
 | `/reprompt rounds <1-10>` | Numero massimo di giri di domande (default 3). |
+| `/reprompt hops <0-6>` | Passaggi tra canali per esecuzione (default 3; 0 = un solo canale). |
 | `/reprompt minlength <n>` | Auto non instrada i prompt più corti (default 15). |
 | `/reprompt skip <p1, p2, ...>` | Messaggi che Auto non instrada mai. |
 | `/reprompt bypass <prefisso>` | Inizia un prompt con questo prefisso per saltare Auto (default `>>`). |
@@ -74,11 +76,11 @@ Senza la mod non ci sono la fascia, l'instradamento Auto né la cronologia. Chie
 | `/reprompt brand <skill>\|off` | Skill di brand per gli output visivi (nessuna di default). |
 | `/reprompt mcp list\|allow <server>\|deny <server>` | Server MCP che RePrompt può leggere per il contesto (nessuno di default). |
 | `/reprompt superpowers on\|off` | Passa i compiti di sviluppo a superpowers, se installato. |
-| `/reprompt history [clear]` | Mostra o cancella la cronologia di questo progetto. |
+| `/reprompt history [clear]` | Mostra o cancella la cronologia di questo progetto, con la catena di canali di ogni esecuzione. |
 | `/reprompt diff` | Diff a righe tra l'ultimo prompt originale e quello ottimizzato. |
 | `/reprompt status` | Mostra le impostazioni e da dove viene ciascuna. |
 | `/reprompt reset` | Riporta ai default le impostazioni globali. |
-| `/reprompt diagnose` | Spiega l'ultima decisione di instradamento. |
+| `/reprompt diagnose` | Spiega l'ultima decisione di instradamento e mostra la catena dell'ultima esecuzione e perché si è fermata. |
 | `/reprompt help` | Elenca i comandi. |
 
 Un comando di impostazione scritto mentre Claude lavora aspetta la fine del turno, come ogni comando slash.
@@ -107,11 +109,12 @@ Un comando di impostazione scritto mentre Claude lavora aspetta la fine del turn
   "skip": ["ok", "sì", "si", "no", "yes", "grazie", "thanks", "continua", "go", "procedi"],
   "bypass": ">>",
   "superpowers": true,
-  "historySize": 50
+  "historySize": 50,
+  "hops": 3
 }
 ```
 
-`auto`, `direct`, `mcp` e `bypass` sono **solo globali**. Il file di progetto non può impostarli, quindi un repository clonato non può accendere Auto, saltare la tua conferma, allargare l'accesso agli MCP o togliere parole dai tuoi prompt. `bypass` deve essere da uno a quattro simboli. Un valore non valido, o un file che non è JSON valido, viene ignorato con un avviso in `/reprompt status`; vale il livello successivo (progetto, poi globale, poi default). Comandi e pulsanti non riscrivono un file globale che non è JSON valido. I file si rileggono a ogni prompt, quindi le modifiche a mano valgono subito.
+`auto`, `direct`, `mcp` e `bypass` sono **solo globali**. Il file di progetto non può impostarli, quindi un repository clonato non può accendere Auto, saltare la tua conferma, allargare l'accesso agli MCP o togliere parole dai tuoi prompt. `bypass` deve essere da uno a quattro simboli. `hops` va da 0 a 6; un progetto può impostarlo. Un valore non valido, o un file che non è JSON valido, viene ignorato con un avviso in `/reprompt status`; vale il livello successivo (progetto, poi globale, poi default). Comandi e pulsanti non riscrivono un file globale che non è JSON valido. I file si rileggono a ogni prompt, quindi le modifiche a mano valgono subito.
 
 ## Sicurezza
 
@@ -124,10 +127,10 @@ Una mod di Claude Code non gira in una sandbox. Gira con i permessi del tuo uten
 | `$.fs` | Legge e scrive solo la config globale, la config di progetto e il file di cronologia. |
 | `$.env` | Legge `CLAUDE_CONFIG_DIR`, `HOME` e `USERPROFILE` per trovare la cartella di config. Non scrive nulla. |
 | `$.session` | Radice del progetto, superfici collegate, flag hosted. |
-| `$.state` | Valori di sessione: le impostazioni e l'ultima decisione di instradamento. |
-| `$.tool` | Registra solo i tool `settings` e `record`. |
-| `$.ui` | La fascia e i suoi toast. |
-| `$.clock` | Orari della cronologia. |
+| `$.state` | Valori di sessione: le impostazioni, l'ultima decisione di instradamento e la catena di canali dell'esecuzione in corso. |
+| `$.tool` | Registra solo i tool `settings`, `record` e `trail`. |
+| `$.ui` | La fascia, i suoi toast e una riga sulle finestre di domande di RePrompt. |
+| `$.clock` | Orari della cronologia; la catena di un'esecuzione scade dopo 30 minuti di inattività. |
 
 Non chiama mai `$.http`, `$.process`, `$.model`, `$.store`, `$.prompt` né `$.command`: niente rete, niente processi, nessuna chiamata a un modello per conto suo. Verificalo da te:
 
@@ -137,10 +140,11 @@ claude plugin validate --strict /percorso/di/reprompt
 
 La riga `calls:` elenca ogni metodo di `$` che il modulo raggiunge.
 
-**Tool senza prompt di permesso.** La mod registra due tool e li serve da sola. Claude Code non mostra un prompt di permesso per loro, nemmeno in plan mode:
+**Tool senza prompt di permesso.** La mod registra tre tool e li serve da sola. Claude Code non mostra un prompt di permesso per loro, nemmeno in plan mode:
 
 - `mcp__reprompt__settings` è in sola lettura. Restituisce le impostazioni effettive e gli eventuali avvisi.
-- `mcp__reprompt__record` scrive una voce (prompt originale, prompt ottimizzato, canale, modalità, copertura, la tua decisione) in `history.json`. Nulla lascia il tuo computer.
+- `mcp__reprompt__record` scrive una voce (prompt originale, prompt ottimizzato, canale, modalità, copertura, la tua decisione) in `history.json`, con la catena di canali dell'esecuzione. Nulla lascia il tuo computer.
+- `mcp__reprompt__trail` tiene in memoria di sessione la catena di canali dell'esecuzione e la sua fase, e rifiuta un passaggio oltre il budget. Non scrive file.
 
 **Cosa arriva al modello.** Con Auto acceso, un prompt idoneo riceve un breve blocco nascosto `<reprompt-route>` che chiede a Claude di eseguire la skill. Il tuo testo non cambia, tranne il prefisso di bypass iniziale (`>>`), che viene tolto. I sottocomandi delle impostazioni di `/reprompt` rispondono senza un turno del modello e non costano token.
 

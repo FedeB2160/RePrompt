@@ -87,7 +87,7 @@ Final filter: if the message answers a question already in progress, the skill l
 
 Settings precedence: settings the user writes in the message for this run > the settings the host supplies (on Claude Code, the mod's `settings` tool) > settings typed in chat earlier > defaults. Without a host that supplies settings (Claude Desktop chat, claude.ai) the skill uses the defaults and accepts settings commands typed in chat (`chat-commands.md`).
 
-Kept from prompt-builder: target-model adaptation; never ask the model to write out its reasoning; depth via effort; explicit exceptions instead of absolute "never"; cleanup of prompts written for older models; channel orchestration (max 2 hops, never back to a channel already in the chain).
+Kept from prompt-builder: target-model adaptation; never ask the model to write out its reasoning; depth via effort; explicit exceptions instead of absolute "never"; cleanup of prompts written for older models; channel orchestration, now bounded and enforced (§16): at most `hops` hops per run, never more than 6, a revisit only after the prompt changed, a stop at a pass that changes nothing.
 
 Constraints: frontmatter `description` < 1024 characters and about triggers only; SKILL.md < ~500 lines with domain detail in `references/`; verification before claiming completion ("evidence over claims").
 
@@ -146,7 +146,8 @@ Schema v1 and defaults:
   "skip": ["ok", "sì", "si", "no", "yes", "grazie", "thanks", "continua", "go", "procedi"],
   "bypass": ">>",
   "superpowers": true,
-  "historySize": 50
+  "historySize": 50,
+  "hops": 3
 }
 ```
 
@@ -166,6 +167,7 @@ Schema v1 and defaults:
 | `bypass` | 1–4 symbols, no letters, digits or spaces | Prefix that skips routing. **Global only.** |
 | `superpowers` | bool | Hand off to superpowers when installed. |
 | `historySize` | 0–500 | Entries kept per project. |
+| `hops` | 0–6 | Hops between channels per run; the cap of 6 holds whatever a file or the skill asks. |
 
 Rules:
 - Merge: defaults ← global ← project, key by key, except the global-only keys.
@@ -181,27 +183,29 @@ No permission manifest exists for mods; the mod limits itself to these `$` names
 
 | Namespace | Why |
 |---|---|
-| `$.ui` | band, toasts |
+| `$.ui` | band, toasts, one `notice` line on question dialogs during a run |
 | `$.fs` | only the global config, the project config, the history file |
 | `$.env` | `HOME`, `USERPROFILE`, `CLAUDE_CONFIG_DIR` to locate the config folder |
 | `$.session` | project root, attached surfaces, hosted flag |
-| `$.state` | session atoms (band state, last decision) |
-| `$.tool` | the `record` and `settings` tools only |
-| `$.clock` | history timestamps |
+| `$.state` | session atoms (band state, last decision, the run's channel chain) |
+| `$.tool` | the `record`, `settings` and `trail` tools only |
+| `$.clock` | history timestamps, the trail's idle expiry |
 
 Never `$.http`, `$.process`, `$.model`, `$.store`.
 
 ## 9. History (`history.ts`)
 
-The mod registers a model-callable tool `record` with `$.tool.register` and serves it in a `tool.call` hook (answering there skips the permission check, so no prompt appears, also in plan mode; declared in the README). Input: `{ original, optimized, channel, mode, coverage, decision }` where `decision` ∈ `run`/`export`/`original`/`cancel`. Stored in `<config dir>/reprompt/history.json`, keyed by project root, newest first, at most `historySize` per project. The whole file stays within 1 Mi characters (at most 3 MiB of UTF-8, below the 4 MiB `$.fs` limit): past it the oldest entries of any project go first. Without the mod (Claude Desktop chat) there is no history and the skill says so when asked.
+The mod registers a model-callable tool `record` with `$.tool.register` and serves it in a `tool.call` hook (answering there skips the permission check, so no prompt appears, also in plan mode; declared in the README). Input: `{ original, optimized, channel, mode, coverage, decision }` where `decision` ∈ `run`/`export`/`original`/`cancel`. The mod adds `chain` (the run's channels, main first) from the trail (§16); older entries have none. Stored in `<config dir>/reprompt/history.json`, keyed by project root, newest first, at most `historySize` per project. The whole file stays within 1 Mi characters (at most 3 MiB of UTF-8, below the 4 MiB `$.fs` limit): past it the oldest entries of any project go first. Without the mod (Claude Desktop chat) there is no history and the skill says so when asked.
 
 ## 10. Band (`band.tsx`)
 
 `ui.render` on `AbovePrompt`:
 
 ```
-RePrompt   [a] Auto: ON    [d] Direct: OFF
+RePrompt   [a] Auto: ON    [d] Direct: OFF   coding → ▸text-chat · hop 1/3 · writing
 ```
+
+The chain segment shows while a run is active (§16): the current channel and the 3 before it, the hops used of the budget, the phase, round and coverage.
 
 Buttons show state in their label, `variant="primary"` when on, `hotkey` `a` and `d`. Hotkeys work while the band holds focus (ctrl+x tab, or a click); digits are avoided because a bare digit in an empty prompt box would press a band button. Hidden when `e.props.hasSurvey`. Reads the `config` atom; a press re-reads the global file and flips the value found there, which another session may have changed. The types say `AbovePrompt` is raised on every attached surface including VS Code; this is verified by hand, with the commands as fallback.
 
@@ -218,7 +222,7 @@ A subcommand word followed by one of its own values (`on`/`off`, a number, a mod
 | `/reprompt -- <text>` | same as `<text>`, for text starting with a subcommand word |
 | `/reprompt iterate <feedback>` | the skill runs with an iterate block: the last optimized prompt and the feedback |
 | `/reprompt auto on\|off`, `direct on\|off` | same as the buttons |
-| `/reprompt threshold <50-100>`, `rounds <1-10>`, `minlength <n>` | numeric settings |
+| `/reprompt threshold <50-100>`, `rounds <1-10>`, `minlength <n>`, `hops <0-6>` | numeric settings |
 | `/reprompt brand <skill>\|off` | brand skill |
 | `/reprompt mcp list\|allow <server>\|deny <server>` | MCP allowlist |
 | `/reprompt mode auto\|run\|export`, `target <ai>\|auto`, `lang auto\|<code>` | output |
@@ -227,7 +231,7 @@ A subcommand word followed by one of its own values (`on`/`off`, a number, a mod
 | `/reprompt history [clear]`, `diff` | history; line diff (LCS) of the latest entry |
 | `/reprompt status` | effective settings, their source, surfaces, warnings |
 | `/reprompt reset` | global settings back to defaults |
-| `/reprompt diagnose` | why RePrompt routed or skipped the last prompt |
+| `/reprompt diagnose` | why RePrompt routed or skipped the last prompt; the last run's chain and why it stopped |
 | `/reprompt help` | usage |
 
 ## 12. Surfaces
@@ -269,3 +273,13 @@ A subcommand word followed by one of its own values (`on`/`off`, a number, a mod
 4. Hotkeys need band focus; two mods on the same letter → neither fires.
 5. Token cost on every routed prompt (route block + skill load).
 6. Screenshot/GIF of the band depends on capturing a real session; fallback is an SVG of the layout.
+
+## 16. Channel chain (`trail.ts`)
+
+Design: [superpowers/specs/2026-12-08-multi-hop-trail-design.md](superpowers/specs/2026-12-08-multi-hop-trail-design.md).
+
+The skill may refine part of a prompt in other channels. The rule (core.md, *Channel orchestration*): the main channel opens the chain; each move to another channel is a hop; at most `hops` per run (default 3; a value the user writes for the run wins), never more than 6; never the channel you are in; a revisit only after the prompt changed; the chain ends at a pass that changes nothing; the final merge into the main channel is not a hop.
+
+The mod enforces it with a served tool `trail` (`mcp__reprompt__trail`, no permission prompt). Input: `channel`, `changed`, `hops`, `phase` (`context`/`questions`/`writing`/`confirm`), `coverage`, `round`. It answers `{ ok: true, hop, limit, chain }` or `{ ok: false, reason }`, refusing in this order: `changed` missing; `changed: false` (stops the chain, `no change`); the current channel; the budget used (stops it, `budget`); a chain already stopped. A `settings` call starts a new trail; `record` copies the chain into the history entry and ends it; a trail idle for 30 minutes counts as ended.
+
+The trail is a `trail` atom in session state. It is shown in the band (§10), as a `$.ui.notice` line on an `AskUserQuestion` dialog while a run is active (the band yields to the dialog), in `/reprompt history` rows and in `/reprompt diagnose`. `changed` is self-reported; the cap of 6 bounds a model that always says true.

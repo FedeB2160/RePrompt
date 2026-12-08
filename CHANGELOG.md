@@ -4,6 +4,18 @@ All notable changes to RePrompt are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- Bounded channel chain: the skill may revisit a channel after the prompt changed, up to `hops` hops per run (default 3, never more than 6), and stops at a pass that changes nothing. The chain is declared under the prompt.
+- `hops` setting and `/reprompt hops <0-6>` (also `reprompt hops <n>` in chat).
+- Served tool `trail` (`mcp__reprompt__trail`): the mod keeps the run's chain, phase, coverage and round, and refuses a hop past the budget.
+- The band shows the current channel and the 3 before it; a line on the question dialog shows the same while the band is hidden.
+- History entries keep the chain; `/reprompt history` and `/reprompt diagnose` show it.
+
+### Changed
+
+- Channel orchestration allowed at most 2 hops and no returns; it now follows the bounded chain above.
+
 ### Fixed
 
 - Auto routes a prompt that starts with a path (`/src/app.ts crashes…`); only a command-shaped first word counts as a slash command.
