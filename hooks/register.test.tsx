@@ -400,3 +400,17 @@ test('band hides the trail once the run is recorded', async ($, on) => {
   expect(await ui.find({ type: 'Text', text: /▸coding/ })).toBeUndefined()
   await ui.unmount()
 })
+
+test('a new prompt hides an unfinished run until the skill reports again', async ($, on) => {
+  const files = world(on)
+  await start($)
+
+  await trail($, { channel: 'coding' })
+  await $.prompt.submit({ text: 'something else entirely, please', origin: composer, wait: true })
+  await ask($)
+  expect(files.has(NOTICE)).toBe(false)
+
+  await trail($, { phase: 'questions', round: 2 })
+  await ask($)
+  expect(files.get(NOTICE)).toContain('▸coding · hop 0/3 · questions r2')
+})

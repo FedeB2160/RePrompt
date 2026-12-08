@@ -46,6 +46,8 @@ export type Trail = {
   round: number | null
   /** True once the run was recorded. */
   done: boolean
+  /** True after the user typed a new prompt: not shown until the skill reports again. */
+  quiet: boolean
   /** Last update, in ms. */
   at: number
 }

@@ -69,6 +69,8 @@ export const register: Register = on => {
     const [surfaces, info] = await Promise.all([$.session.surfaces(), $.session.info()])
     const d = decide(e, loaded.settings, { surfaces: surfaces.length, isHosted: info.isHosted === true })
     await update($, decisionAtom, () => d)
+    // A new prompt from the user: an unfinished run stays hidden until the skill reports again.
+    await update($, trailAtom, t => (t && !t.done ? { ...t, quiet: true } : t))
 
     if (d.route) return next({ ...e, text: d.text, context: [...(e.context ?? []), routeBlock()] })
     if (d.reason === 'bypass') return next({ ...e, text: d.text })
@@ -108,7 +110,7 @@ export const register: Register = on => {
     const { files, paths } = await where($)
     try {
       const [loaded, root, now, all, t] = await Promise.all([reload($), project($), $.clock.now(), readHistory(files, paths.history), read($, trailAtom)])
-      const chain = t && isActive(t, now) && t.chain.length ? { chain: t.chain } : {}
+      const chain = t && !t.done && t.chain.length ? { chain: t.chain } : {}
       const entry = { at: new Date(now).toISOString(), project: root, ...input, ...chain }
       await writeHistory(files, paths.history, addEntry(all, entry, loaded.settings.historySize))
       if (t) await update($, trailAtom, () => ({ ...t, done: true }))

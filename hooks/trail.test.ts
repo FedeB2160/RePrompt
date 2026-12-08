@@ -96,12 +96,23 @@ test('a refused hop still applies phase and coverage', () => {
   expect(r.trail.coverage).toBe(90)
 })
 
-test('an idle or done trail restarts on the next call', () => {
-  const first = step(null, { channel: 'coding' }, 0, 3).trail
-  const idle = step(first, { channel: 'image' }, IDLE_MS + 1, 3)
-  expect(idle.answer).toEqual({ ok: true, hop: 0, limit: 3, chain: ['image'] })
+test('an idle run goes on where it stopped; only a done one restarts', () => {
+  const first = step(null, { channel: 'coding' }, 0, 1).trail
+  const late = step(first, { channel: 'text-chat', changed: true }, IDLE_MS + 1, 3)
+  expect(late.answer).toEqual({ ok: true, hop: 1, limit: 1, chain: ['coding', 'text-chat'] })
+  const over = step(late.trail, { channel: 'image', changed: true }, 3 * IDLE_MS, 3)
+  expect((over.answer as { reason: string }).reason).toContain('hop budget used (1 of 1)')
   const done = step({ ...first, done: true }, { channel: 'image' }, 10, 3)
   expect(done.trail.chain).toEqual(['image'])
+})
+
+test('a quiet trail is not shown until the skill reports again', () => {
+  const t = { ...startTrail(3, 0), chain: ['coding'], quiet: true }
+  expect(isActive(t, 1)).toBe(false)
+  const back = step(t, { phase: 'questions' }, 2, 3)
+  expect(back.trail.quiet).toBe(false)
+  expect(back.trail.chain).toEqual(['coding'])
+  expect(isActive(back.trail, 2)).toBe(true)
 })
 
 test('isActive is false for no trail, a done one, or an idle one', () => {

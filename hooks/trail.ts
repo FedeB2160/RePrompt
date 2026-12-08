@@ -1,7 +1,7 @@
 import { HOPS_CAP } from './config'
 import type { Phase, Trail } from './config'
 
-/** A trail untouched this long belongs to an abandoned run. */
+/** A trail untouched this long is no longer shown; the run itself goes on until it is recorded. */
 export const IDLE_MS = 30 * 60_000
 
 export type TrailInput = { channel?: string; changed?: boolean; hops?: number; phase?: Phase; coverage?: number; round?: number }
@@ -51,16 +51,18 @@ export function validTrailInput(input: unknown): TrailInput | string {
 }
 
 export function startTrail(limit: number, now: number): Trail {
-  return { limit: clamp(limit), chain: [], stopped: null, phase: null, coverage: null, round: null, done: false, at: now }
+  return { limit: clamp(limit), chain: [], stopped: null, phase: null, coverage: null, round: null, done: false, quiet: false, at: now }
 }
 
+/** Whether to show the trail: a run not recorded, reported since the user's last prompt, and recently. */
 export function isActive(t: Trail | null, now: number): boolean {
-  return t !== null && !t.done && now - t.at <= IDLE_MS
+  return t !== null && !t.done && !t.quiet && now - t.at <= IDLE_MS
 }
 
-/** Applies one call of the skill: a new run when none is active, then the hop checks. */
+/** Applies one call of the skill: a new run when the last one was recorded, then the hop checks. */
 export function step(t: Trail | null, input: TrailInput, now: number, defaultLimit: number): { trail: Trail; answer: TrailAnswer } {
-  const next: Trail = { ...(isActive(t, now) ? t! : startTrail(defaultLimit, now)), at: now }
+  // Age never restarts a run: a fresh budget mid-run would bypass the cap. Only settings and record bound a run.
+  const next: Trail = { ...(t && !t.done ? t : startTrail(defaultLimit, now)), quiet: false, at: now }
   if (input.phase !== undefined) next.phase = input.phase
   if (input.coverage !== undefined) next.coverage = input.coverage
   if (input.round !== undefined) next.round = input.round

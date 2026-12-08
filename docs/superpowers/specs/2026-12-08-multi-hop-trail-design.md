@@ -150,8 +150,10 @@ skill": the skill moved on without a no-change signal).
   way (the model may skip the settings call).
 - A `mcp__reprompt__record` call ends the run: the chain is copied into the
   history entry and the trail is marked `done`.
-- Builder's call (proposed): a trail idle for more than 30 minutes counts as
-  ended, so an abandoned run never decorates later dialogs. Uses `$.clock`.
+- Builder's call, revised after the final review: a trail is shown (band,
+  dialog line) only when the skill reported it since the user's last prompt
+  and within 30 minutes, so an abandoned run never decorates later dialogs.
+  Age never restarts a run: a fresh budget mid-run would bypass the cap.
 
 **Skill side** (`host-claude-code.md`, new section): call `trail` when entering
 the main channel (after classify), at every hop, and at each phase change with

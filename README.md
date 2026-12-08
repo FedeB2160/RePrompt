@@ -130,7 +130,7 @@ A Claude Code mod is not sandboxed. It runs with your user's permissions inside 
 | `$.state` | Session values: the settings, the last routing decision and the current run's channel chain. |
 | `$.tool` | Register the `settings`, `record` and `trail` tools only. |
 | `$.ui` | The band, its toasts, and one line on RePrompt's question dialogs. |
-| `$.clock` | History timestamps; a run's chain lapses after 30 idle minutes. |
+| `$.clock` | History timestamps; a run's chain is no longer shown after 30 idle minutes. |
 
 It never calls `$.http`, `$.process`, `$.model`, `$.store`, `$.prompt` or `$.command`: no network, no processes, no model calls of its own. Check this yourself:
 

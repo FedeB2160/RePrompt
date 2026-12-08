@@ -215,7 +215,7 @@ test('history rows show the chain when there is one', async () => {
   expect(out.text.split(String.fromCharCode(10))[2]).toContain('· coding ·')
 })
 
-const TRAIL = { limit: 3, chain: ['coding', 'text-chat'], stopped: null, phase: 'writing', coverage: null, round: null, done: false, at: 0 } as const
+const TRAIL = { limit: 3, chain: ['coding', 'text-chat'], stopped: null, phase: 'writing', coverage: null, round: null, done: false, quiet: false, at: 0 } as const
 
 test('diagnose adds the last run chain', async () => {
   const withDecision = await execute(parse('diagnose'), ctx({ decision: { route: null, reason: 'too-short', text: 'fix it' }, trail: { ...TRAIL, chain: [...TRAIL.chain] } }))

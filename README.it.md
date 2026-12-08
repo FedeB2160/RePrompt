@@ -130,7 +130,7 @@ Una mod di Claude Code non gira in una sandbox. Gira con i permessi del tuo uten
 | `$.state` | Valori di sessione: le impostazioni, l'ultima decisione di instradamento e la catena di canali dell'esecuzione in corso. |
 | `$.tool` | Registra solo i tool `settings`, `record` e `trail`. |
 | `$.ui` | La fascia, i suoi toast e una riga sulle finestre di domande di RePrompt. |
-| `$.clock` | Orari della cronologia; la catena di un'esecuzione scade dopo 30 minuti di inattività. |
+| `$.clock` | Orari della cronologia; la catena di un'esecuzione non si mostra più dopo 30 minuti di inattività. |
 
 Non chiama mai `$.http`, `$.process`, `$.model`, `$.store`, `$.prompt` né `$.command`: niente rete, niente processi, nessuna chiamata a un modello per conto suo. Verificalo da te:
 
