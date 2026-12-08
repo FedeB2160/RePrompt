@@ -375,3 +375,28 @@ test('a failing dialog line does not fail the question', async ($, on) => {
 
   expect((r as { result?: unknown }).result).toBe('answered')
 })
+
+test('band shows the trail while a run is active', async ($, on) => {
+  world(on)
+  await start($)
+
+  await trail($, { channel: 'coding' })
+  await trail($, { channel: 'text-chat', changed: true, phase: 'writing' })
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+
+  expect((await ui.find({ type: 'Text', text: /coding → ▸text-chat · hop 1\/3 · writing/ }))).toBeDefined()
+  expect((await ui.find({ type: 'Button', key: 'auto' }))?.text).toContain('Auto: OFF')
+  await ui.unmount()
+})
+
+test('band hides the trail once the run is recorded', async ($, on) => {
+  world(on)
+  await start($)
+
+  await trail($, { channel: 'coding' })
+  await $.tool.call({ tool: 'mcp__reprompt__record', ...RUN } as never)
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+
+  expect(await ui.find({ type: 'Text', text: /▸coding/ })).toBeUndefined()
+  await ui.unmount()
+})
