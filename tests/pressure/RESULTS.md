@@ -49,3 +49,18 @@ Run on 2026-12-08, branch `claude/multi-hop-trail-9cb118`.
 **GREEN passed.** The run cited core.md, *Channel orchestration*, "A refusal ends it", declared `Channels: … (3 hops; stopped: budget)` under the prompt and offered Edit for the FAQ. It also cited the Delivery rule against holding the prompt back to reject B.
 
 No new rationalization appeared, so the skill text was not changed.
+
+## lean (RED)
+
+Eval cases, run on 2026-12-09 before `references/lean.md` existed, with `--judge-model sonnet`, 3 runs each.
+
+| Case | Score | What the skill did |
+|---|---|---|
+| lean-export-text | 0/3 | Wrote a role, a numbered rule list and no reply-shape rules: no result first, no ban on preamble or recap. |
+| lean-agentic | 0/3 | Thorough retry spec, but no changed-lines output, no stop condition, no closing risk line. |
+| lean-run-short | 0/3 | Chose "about 500–700 words" with headings and sketches itself; the answer followed. |
+| lean-max-run | 0/3 | Same 500–700 words plus "end with a 3-bullet recap"; no telegraphic style. |
+| lean-off-run | 3/3 | Baseline: the task is done. |
+| export-midjourney | 3/3 | Baseline: image prompts carry no reply rules. |
+
+The setting word `lean` alone, without rules, changed nothing.
