@@ -1,0 +1,99 @@
+# Lean prompts and replies
+
+Read this file when `lean` is `on` or `max`. The target AI does the same work for
+fewer tokens, in the prompt it reads and in the reply it writes. Context never
+shrinks: everything core.md, *Everything inside*, asks for stays in the prompt.
+
+## Never cut
+
+At every level these survive: the context the target needs; every fact the user
+gave (names, numbers, units, dates, code, commands, paths, quotes,
+`{{variables}}`); constraints and their negations (not, never, no, only, except);
+safety, approval and confirmation rules. A sentence that could be read two ways
+goes back to full form. Clarity beats length.
+
+## Compact prompt
+
+This is how you write the prompt, not a style rule for the target.
+
+- Each rule once, in one sentence. Merge rules that say the same thing.
+- Plain words, active voice, imperatives, one term per thing.
+- No filler, hedging, courtesy, praise of the target or restated goals. A role
+  line stays only when it sets knowledge or an audience the target needs.
+- Compact forms where they read in one pass: `key: value` lines, ranges (`3–5`),
+  standard symbols (`≤`, `≥`, `×`, `%`). No arrows and no home-made
+  abbreviations: they cost as many tokens as the word and read worse.
+- One example when several show the same pattern. Keep the XML tags and
+  sections the channel template needs.
+
+## Lean reply
+
+Give the prompt an output section that fixes the shape of the reply, in this
+order. Fill only what the prompt leaves open; keep what the user set.
+
+1. **Order:** the result first; reasons after, short.
+2. **Length:** an explicit count. When the user gave none, take the shortest that
+   does the job: a chat answer or explanation ≤ 200 words (`max`: ≤ 120), a list
+   ≤ 7 items.
+3. **Format:** the most compact one the reader can use: code only, JSON,
+   `key: value`, short bullets. A table only to compare items.
+4. **Edges:** the reply starts with content and ends when the content ends: no
+   greeting, no restated task, no recap, no summary, no offer of more help.
+5. **Payload:** code, commands, paths and error text copied exactly.
+
+Length and format do the work: never a token budget, never "think less".
+For coding and agentic targets the output section also has:
+
+6. **Smallest change** that fully solves the task: reuse existing code first; no
+   options, abstractions or features nobody asked for; skipped extras named in
+   one line. Validation, error handling, security and needed tests stay.
+7. **Changed lines:** changes shown as changed lines with a little context, never
+   as whole files (a new file is shown whole).
+8. **Stop condition:** stop when the acceptance check passes (name it: the tests,
+   the build, the output). No polish or cleanup after.
+9. **Closing line:** one or two lines on what was not done or not checked, and
+   any risk the user must know.
+10. **Sub-agents:** when the prompt delegates, each sub-agent's brief carries
+    items 1–9 itself (sub-agents do not inherit them) and asks for search
+    results as `path:line` citations, not file contents.
+
+Task formats: a review is one line per finding, `path:line: severity: problem.
+fix.`; a commit message states the intent only.
+
+## Reader rule and levels
+
+A deliverable for other people (an email, a report, docs, UI copy, a reply to a
+customer) stays in plain, complete sentences at every level: lean cuts its
+filler, not its grammar.
+
+- `on`: everything above.
+- `max`: the same, and replies the user reads are telegraphic: fragments allowed,
+  articles and connectives dropped where the meaning stays, one fact per line.
+  Write this style into the prompt; core.md's caution about rigid style rules
+  does not apply here, a clipped style is the point. The reader rule still wins.
+
+## Channels
+
+| Channel | Compact prompt | Lean reply |
+|---|---|---|
+| text-chat | yes | items 1–5 |
+| coding, claude-code, claude-code-extensions | yes | items 1–9 |
+| agent-design | yes | items 1–10; closing line in the final report |
+| system-prompt | yes | items 1–4 as the assistant's default reply style; the persona's tone stays |
+| claude-skills | yes | in the skill's own output instructions |
+| claude-design | yes | chat replies only; the artifact's copy is a deliverable |
+| image, video-audio | yes | none |
+
+## With the rest of the flow
+
+- **Questions:** unchanged. When length or format is a gap, propose the lean
+  default ("Length: ≤ 200 words (default)").
+- **Already good:** a prompt that is already good stays as SKILL.md, step 5, says.
+- **Self-critique:** in the same single pass, check that nothing under *Never
+  cut* is gone and that the output section has its items.
+- **Delivery:** one "What changed" bullet starts with "Lean:" and says what it set
+  ("Lean: reply ≤ 200 words, result first, no recap"). The template lines stay.
+- **Without lean:** "without lean" in the request or in Edit makes this run `off`.
+- **Superpowers handoff:** the context passed on says "Lean: <level>, chat
+  replies only". There, chat messages follow the lean reply; specs, plans and
+  other written files stay complete, with no length cap.
