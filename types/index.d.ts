@@ -3,6 +3,8 @@
 
 export type Mode = 'auto' | 'run' | 'export'
 
+export type Lean = 'off' | 'on' | 'max'
+
 export type Settings = {
   version: 1
   auto: boolean
@@ -20,6 +22,7 @@ export type Settings = {
   superpowers: boolean
   historySize: number
   hops: number
+  lean: Lean
 }
 
 export type Source = 'default' | 'global' | 'project'

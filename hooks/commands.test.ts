@@ -42,6 +42,10 @@ test('parse: names and modes', () => {
   expect(parse('lang auto')).toEqual({ kind: 'set', patch: { lang: 'auto' } })
   expect(parse('lang 42').kind).toBe('error')
   expect(parse('bypass ;;')).toEqual({ kind: 'set', patch: { bypass: ';;' } })
+  expect(parse('lean on')).toEqual({ kind: 'set', patch: { lean: 'on' } })
+  expect(parse('LEAN MAX')).toEqual({ kind: 'set', patch: { lean: 'max' } })
+  expect(parse('lean ultra')).toEqual({ kind: 'error', message: 'lean must be off, on or max.' })
+  expect(parse('lean')).toEqual({ kind: 'optimize', text: 'lean' })
 })
 
 test('parse: skip list', () => {
@@ -69,13 +73,13 @@ test('parse: a keyword followed by prose is a prompt, not a command', () => {
 
 test('parse: a command word with its own value but the wrong word count is an error', () => {
   for (const args of ['mcp allow my server', 'mcp deny', 'mcp list all', 'auto on please', 'direct off now',
-    'threshold 80 now', 'rounds 3 max', 'hops 3 now', 'mode run now', 'history clear all']) {
+    'threshold 80 now', 'rounds 3 max', 'hops 3 now', 'mode run now', 'lean off now', 'history clear all']) {
     const p = parse(args)
     expect(p.kind).toBe('error')
     expect(p.kind === 'error' && p.message.includes('/reprompt -- <text>')).toBe(true)
   }
   for (const args of ['history of the roman empire in 500 words', 'mcp servers for the team wiki',
-    'auto onboarding flow for new users', 'hops of a beer brewing recipe', 'target audience is teenagers', 'mode of transport for the trip'])
+    'auto onboarding flow for new users', 'hops of a beer brewing recipe', 'target audience is teenagers', 'mode of transport for the trip', 'lean startup pitch for investors'])
     expect(parse(args)).toEqual({ kind: 'optimize', text: args })
 })
 
@@ -200,6 +204,7 @@ test('help lists the commands and errors point to it', async () => {
   expect((await execute(parse('help'), ctx())).text).toBe(HELP)
   for (const word of ['auto', 'direct', 'threshold', 'iterate', 'diagnose', 'bypass']) expect(HELP).toContain(word)
   expect((await execute(parse('rounds 0'), ctx())).text).toContain('/reprompt help')
+  expect(HELP).toContain('/reprompt lean off|on|max')
 })
 
 test('parse: hops is a number from 0 to 6', () => {
