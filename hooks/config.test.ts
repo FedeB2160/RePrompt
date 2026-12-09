@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { DEFAULTS, loadSettings, merge, parseJson, pathsFrom, saveGlobal, validate } from './config'
+import { DEFAULTS, HOPS_CAP, loadSettings, merge, parseJson, pathsFrom, saveGlobal, validate } from './config'
 import { memoryFiles } from './testing'
 
 const DESIGN_DEFAULTS = {
@@ -19,6 +19,7 @@ const DESIGN_DEFAULTS = {
   bypass: '>>',
   superpowers: true,
   historySize: 50,
+  hops: 3,
 }
 
 test('defaults match the design', () => {
@@ -190,4 +191,14 @@ test('without a home folder there is no global file, so nothing lands in the pro
   const files = memoryFiles({ '.claude/reprompt/config.json': '{ "auto": true }' })
   expect((await loadSettings(files, paths)).settings.auto).toBe(false)
   expect(await failure(saveGlobal(files, paths, { auto: true }))).toContain('home folder')
+})
+
+test('hops is a whole number from 0 to 6, and a project may set it', () => {
+  expect(HOPS_CAP).toBe(6)
+  expect(validate({ hops: 6 }, 'project').values.hops).toBe(6)
+  expect(validate({ hops: 0 }, 'global').values.hops).toBe(0)
+  const high = validate({ hops: 7 }, 'global')
+  expect(high.values.hops).toBeUndefined()
+  expect(high.warnings[0]).toContain('"hops" must be a whole number from 0 to 6')
+  expect(validate({ hops: -1 }, 'global').warnings.length).toBe(1)
 })

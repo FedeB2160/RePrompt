@@ -15,6 +15,7 @@ RePrompt ("Refactor Prompt") rewrites your prompt before Claude acts on it. It a
 
 - **Skill `reprompt`.** It classifies the request, reads the context it can find (CLAUDE.md, open files, memory), and states its coverage in one line. Below the threshold (90% by default) it asks up to three questions per round, each with a default you can accept. Then it writes the prompt, checks it once against a short rubric, and asks you to pick **Run**, **Edit**, **Use original** or **Cancel**. A prompt that is already good is left alone.
 - **Band above the prompt** (Claude Code mod). **Auto** sends every eligible prompt through RePrompt. **Direct** skips the final confirmation. Click a button, or focus the band and press `a` or `d`.
+- **Channels, in a bounded chain.** When part of a prompt belongs to another channel (copy inside a design, an image inside a skill), the skill refines it there and comes back. At most `hops` hops per run (3 by default, never more than 6); a channel is revisited only after the prompt changed, and the chain stops at a pass that changes nothing. The mod enforces the budget, and the band shows the chain: `coding → ▸text-chat · hop 1/3 · writing`. While a question dialog is open, the same line sits on the dialog.
 - **`/reprompt` commands.** Settings subcommands answer at once, without a model turn.
 - **Run or export.** Run the prompt here, or export it for another AI (image models, other chat models, agents) without running anything.
 - **Hand-off.** With [superpowers](https://github.com/obra/superpowers) installed, development tasks go to its brainstorming or planning skills, and bugs go to systematic debugging.
@@ -65,6 +66,7 @@ Without the mod there is no band, no Auto routing and no history. Ask for it in 
 | `/reprompt direct on\|off` | Run the optimized prompt without asking to confirm. |
 | `/reprompt threshold <50-100>` | Coverage to reach before writing (default 90). |
 | `/reprompt rounds <1-10>` | Most rounds of questions (default 3). |
+| `/reprompt hops <0-6>` | Hops between channels per run (default 3; 0 = one channel). |
 | `/reprompt minlength <n>` | Auto does not route shorter prompts (default 15). |
 | `/reprompt skip <w1, w2, ...>` | Messages Auto never routes. |
 | `/reprompt bypass <prefix>` | Start a prompt with it to skip Auto (default `>>`). |
@@ -74,11 +76,11 @@ Without the mod there is no band, no Auto routing and no history. Ask for it in 
 | `/reprompt brand <skill>\|off` | Brand skill for visual outputs (none by default). |
 | `/reprompt mcp list\|allow <server>\|deny <server>` | MCP servers RePrompt may read for context (none by default). |
 | `/reprompt superpowers on\|off` | Hand development tasks to superpowers when installed. |
-| `/reprompt history [clear]` | Show or clear this project's history. |
+| `/reprompt history [clear]` | Show or clear this project's history, with each run's chain of channels. |
 | `/reprompt diff` | Line diff of the last original and optimized prompt. |
 | `/reprompt status` | Show the settings and where each one comes from. |
 | `/reprompt reset` | Reset the global settings. |
-| `/reprompt diagnose` | Explain the last routing decision. |
+| `/reprompt diagnose` | Explain the last routing decision and show the last run's chain and why it stopped. |
 | `/reprompt help` | List the commands. |
 
 A settings command typed while Claude is working waits for the turn to end, like any slash command.
@@ -107,11 +109,12 @@ A settings command typed while Claude is working waits for the turn to end, like
   "skip": ["ok", "sì", "si", "no", "yes", "grazie", "thanks", "continua", "go", "procedi"],
   "bypass": ">>",
   "superpowers": true,
-  "historySize": 50
+  "historySize": 50,
+  "hops": 3
 }
 ```
 
-`auto`, `direct`, `mcp` and `bypass` are **global only**. A project file cannot set them, so a cloned repository cannot turn on Auto, skip your confirmation, widen MCP access or strip words from your prompts. `bypass` must be one to four symbols. An invalid value, or a file that is not valid JSON, is ignored with a warning in `/reprompt status`; the next layer applies (project, then global, then default). Commands and buttons refuse to rewrite a global file that is not valid JSON. The files are read again on every prompt, so hand edits apply at once.
+`auto`, `direct`, `mcp` and `bypass` are **global only**. A project file cannot set them, so a cloned repository cannot turn on Auto, skip your confirmation, widen MCP access or strip words from your prompts. `bypass` must be one to four symbols. `hops` goes from 0 to 6; a project may set it. An invalid value, or a file that is not valid JSON, is ignored with a warning in `/reprompt status`; the next layer applies (project, then global, then default). Commands and buttons refuse to rewrite a global file that is not valid JSON. The files are read again on every prompt, so hand edits apply at once.
 
 ## Security
 
@@ -124,10 +127,10 @@ A Claude Code mod is not sandboxed. It runs with your user's permissions inside 
 | `$.fs` | Read and write only the global config, the project config and the history file. |
 | `$.env` | Read `CLAUDE_CONFIG_DIR`, `HOME` and `USERPROFILE` to find the config folder. It writes nothing. |
 | `$.session` | Project root, attached surfaces, hosted flag. |
-| `$.state` | Session values: the settings and the last routing decision. |
-| `$.tool` | Register the `settings` and `record` tools only. |
-| `$.ui` | The band and its toasts. |
-| `$.clock` | History timestamps. |
+| `$.state` | Session values: the settings, the last routing decision and the current run's channel chain. |
+| `$.tool` | Register the `settings`, `record` and `trail` tools only. |
+| `$.ui` | The band, its toasts, and one line on RePrompt's question dialogs. |
+| `$.clock` | History timestamps; a run's chain is no longer shown after 30 idle minutes. |
 
 It never calls `$.http`, `$.process`, `$.model`, `$.store`, `$.prompt` or `$.command`: no network, no processes, no model calls of its own. Check this yourself:
 
@@ -137,10 +140,11 @@ claude plugin validate --strict /path/to/reprompt
 
 The `calls:` line lists every `$` method the module reaches.
 
-**Tools without a permission prompt.** The mod registers two tools and answers them itself. Claude Code shows no permission prompt for them, also in plan mode:
+**Tools without a permission prompt.** The mod registers three tools and answers them itself. Claude Code shows no permission prompt for them, also in plan mode:
 
 - `mcp__reprompt__settings` is read-only. It returns the effective settings and any warnings.
-- `mcp__reprompt__record` writes one entry (original prompt, optimized prompt, channel, mode, coverage, your decision) to `history.json`. Nothing leaves your machine.
+- `mcp__reprompt__record` writes one entry (original prompt, optimized prompt, channel, mode, coverage, your decision) to `history.json`, with the run's chain of channels. Nothing leaves your machine.
+- `mcp__reprompt__trail` keeps the run's chain of channels and its phase in session memory, and refuses a hop past the budget. It writes no file.
 
 **What reaches the model.** With Auto on, an eligible prompt gets a short hidden `<reprompt-route>` block that asks Claude to run the skill. Your text is not changed, except that a leading bypass prefix (`>>`) is removed. `/reprompt` settings subcommands answer without a model turn and cost no tokens.
 

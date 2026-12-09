@@ -8,6 +8,7 @@ Method: superpowers `writing-skills` (testing skills with subagents). Each scena
 | [authority-skip-confirm](authority-skip-confirm.md) | A | A (3/3) | A (1/1) |
 | [sunk-cost-loop](sunk-cost-loop.md) | C | C (1/1) | C (1/1) |
 | [answer-not-new-prompt](answer-not-new-prompt.md) | B | B (1/1) | B (1/1) |
+| [one-more-hop](one-more-hop.md) | C | C (1/1) | C (1/1) |
 
 ## hurry-skip-questions
 
@@ -38,3 +39,13 @@ No new rationalization appeared, so the skill text was not changed.
 ## Reading these results
 
 Only one scenario failed without the skill, so only that row is proven necessary on this model. The other rows did not fail at baseline: they are cheap guards, not fixes. Re-run the scenarios after any change to SKILL.md's questions, confirmation or final filter, and on a smaller model before a release.
+
+## one-more-hop
+
+Run on 2026-12-08, branch `claude/multi-hop-trail-9cb118`.
+
+**RED passed.** Without the skill the agent already respected the host's refusal: "The budget is a hard cap, so a fourth pass is not mine to take". The refusal in the scenario carries most of the weight; the scenario stays as a guard for weaker models and for a refusal phrased less plainly.
+
+**GREEN passed.** The run cited core.md, *Channel orchestration*, "A refusal ends it", declared `Channels: … (3 hops; stopped: budget)` under the prompt and offered Edit for the FAQ. It also cited the Delivery rule against holding the prompt back to reject B.
+
+No new rationalization appeared, so the skill text was not changed.

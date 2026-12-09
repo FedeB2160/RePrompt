@@ -1,8 +1,8 @@
 import type { EngineInterface } from 'claude-code'
 
-import type { Loaded, Mode, Settings, Source } from '../types'
+import type { Loaded, Mode, Phase, Settings, Source, Trail } from '../types'
 
-export type { Loaded, Mode, Settings, Source }
+export type { Loaded, Mode, Phase, Settings, Source, Trail }
 
 /** `dir`, `global` and `history` are null when no home folder is known: they must never fall inside the project. */
 export type Paths = { dir: string | null; global: string | null; project: string | null; history: string | null }
@@ -23,7 +23,11 @@ export const DEFAULTS: Settings = {
   bypass: '>>',
   superpowers: true,
   historySize: 50,
+  hops: 3,
 }
+
+/** Hops between channels a run may never exceed, whatever a setting or the skill asks. */
+export const HOPS_CAP = 6
 
 /** Keys a project file may not set: a cloned repository must not turn on Auto, skip confirmation, widen MCP access or strip words from prompts. */
 export const GLOBAL_ONLY = ['auto', 'direct', 'mcp', 'bypass'] as const
@@ -53,6 +57,7 @@ const CHECKS: { [K in Exclude<keyof Settings, 'version'>]: Check } = {
   bypass: v => (typeof v === 'string' && /^[^\p{L}\p{N}\s]{1,4}$/u.test(v) ? null : 'must be one to four symbols, such as >>'),
   superpowers: isBool,
   historySize: v => isInt(v, 0, 500),
+  hops: v => isInt(v, 0, HOPS_CAP),
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)

@@ -60,6 +60,7 @@ yourself.
 |---|---|---|
 | `threshold` | 90 | Coverage needed before writing. |
 | `rounds` | 3 | Maximum question rounds; then assume and declare. |
+| `hops` | 3 | Hops between channels per run; 0 = one channel, never more than 6. |
 | `mode` | `auto` | `run` here, `export` for another AI, `auto` = decide from the request. |
 | `target` | null | Default export target. |
 | `lang` | `auto` | Language of the optimized prompt. |
@@ -87,7 +88,8 @@ Details and the language and brand rules: core.md, *Settings and defaults*.
 
 When the channel is unclear and changes everything, ask it first. When part of
 the prompt belongs to another channel, follow core.md, *Channel orchestration*
-(at most 2 hops, never back to a channel already in the chain).
+(at most `hops` hops, never more than 6; revisit a channel only after the
+prompt changed; stop at a pass that changes nothing; declare the chain).
 
 ## The flow
 
@@ -122,7 +124,10 @@ State coverage in one line: "Coverage ~70%: missing audience and format."
   After each answer, one playback line, then a new coverage estimate.
 - Stop at `threshold`, after `rounds` rounds, or when the user says "you
   decide" or "I don't know": then decide, and declare every decision as an
-  assumption.
+  assumption. Deciding means choosing every option the prompt needs (such as
+  recipient, cause, tone, length) and naming each in the Assumptions line. Only
+  a fact the user alone knows (a date, a name, an order number) stays a
+  `[bracketed field]`, and the Assumptions line lists those fields too.
 
 Method and examples: core.md, *Coverage* and *Intake*.
 
@@ -148,13 +153,19 @@ With `direct` on, skip only this confirmation and go straight to step 6
 (questions in step 3 still happen).
 
 **A prompt that is already good.** When the original reached the threshold
-before any question and scores 4 or more on every rubric criterion, do not
-rewrite it. Either say so in one line ("Your prompt is already clear; no
-changes worth making.") and go to step 6 with the original, or fix only what is
-actually wrong (an ambiguity, a contradiction, a missing output detail) with
-the smallest edit, keeping the user's wording and structure. Never add
-requirements, rules, categories or sections the user did not ask for: a longer
-prompt is not a better one.
+before any question and scores 4 or more on every rubric criterion, the
+optimized prompt is the original, word for word, plus at most two edits of
+these two kinds:
+
+- wrap an input the user pasted or left as a variable (such as `{{diff}}`) in tags;
+- pin the meaning of a word the user already wrote that the target AI could read
+  two ways (such as which line number of a diff).
+
+Say in one line that the prompt is already good and give one line per edit.
+With no such edit, say "Your prompt is already clear; no changes worth making."
+and go to step 6 with the original. Any other change is a requirement the user
+did not ask for: a new rule, filter, scope limit, overflow case, output
+alternative or closing tip. A longer prompt is not a better one.
 
 ### 6. Use
 
@@ -190,15 +201,19 @@ Coverage ~95% (after 1 round). Channel: text-chat. Mode: run.
 
 **Assumptions:** <one line, or "none">
 Rubric (before → after): clarity 2→5, context 1→4, specificity 2→4, constraints 1→4, format 1→5
+<export mode only: For <target>. Nothing was run.>
 
-Run, Edit, Use original or Cancel?
+<run mode: Run, Edit, Use original or Cancel?>
+<export mode: Done, Edit, Use original or Cancel?>
 ````
 
-Optional lines go between the rubric and the question: model and effort
-(core.md, *Model, effort and parameters*), other channels used, the
-`{{variables}}` list. In export mode add "For <target>. Nothing was run." and
-offer Done instead of Run. With a question tool, the four choices are its
-options; the prompt itself still appears in the message.
+Every line of the template is required, in this order, also when the user
+says to decide the rest: the `<export mode …>` lines only in export mode, the
+`<run mode …>` line only in run mode. Optional lines go between the rubric and
+the question: the Channels line when other channels were used ("Channels:
+claude-design → text-chat (1 hop)"), model and effort (core.md, *Model, effort
+and parameters*), the `{{variables}}` list. With a question tool, the four
+choices are its options; the prompt itself still appears in the message.
 
 ## Iterating
 

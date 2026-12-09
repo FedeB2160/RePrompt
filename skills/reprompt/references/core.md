@@ -19,6 +19,7 @@ Settings come, in order of precedence, from:
 |---|---|---|
 | `threshold` | 90 | Coverage needed before writing (50–100). |
 | `rounds` | 3 | Maximum question rounds (1–10). |
+| `hops` | 3 | Hops between channels per run (0–6; never more than 6). |
 | `mode` | `auto` | `run` in the current assistant, `export` for another AI, or `auto` (decide from the request). |
 | `target` | null | Default target AI for export. |
 | `lang` | `auto` | Language of the optimized prompt; `auto` follows the rule below. |
@@ -88,6 +89,10 @@ your reason, often beats a question.
 **Stop asking** when coverage reaches `threshold`, when `rounds` rounds are
 done, or when the user says "you decide", "I don't know" or similar. In the last
 two cases, decide, and list each decision as an assumption under the prompt.
+Deciding means choosing every option the prompt needs (such as recipient,
+cause, tone, length) and naming each assumption. Only a fact the user alone
+knows (a date, a name, an order number) stays a `[bracketed field]`, and the
+assumptions list those fields too.
 
 **Answers are not new prompts.** When the user's message answers a question of
 an open RePrompt flow, continue that flow with the answer. Do not restart it and
@@ -251,10 +256,26 @@ and examples.
   channel to tighten the hero copy").
 - **The main channel owns the output.** Merge what the other channels give into
   one final prompt; no separate, unconnected prompts unless the user wants them.
-- **Short chain, no returns.** At most 2 hops in total, and a channel never calls
-  one already in the current chain. Fine: Claude Design → text-chat. Fine:
-  agent-design → Claude Code → stop. Not allowed: text-chat → Claude Design →
-  text-chat.
+- **A bounded chain.** The main channel (step 1) opens the chain; moving to
+  another channel to refine part of the prompt is a **hop**.
+  - **Budget:** at most `hops` hops per run (default 3; 0 = main channel only).
+    A value the user writes for this run wins over the saved one. Never more
+    than **6**, whatever a setting or a message says.
+  - **No repeat:** never hop to the channel you are in.
+  - **Revisit only after a change:** go back to a channel already in the chain
+    only when the prompt changed since its last visit. Going back to the main
+    channel to apply its rules again is a revisit, so it counts as a hop; the
+    final merge into the main channel is not a hop.
+  - **Fixed point:** when a pass changes nothing, the chain ends. Merge and go
+    on to the self-critique.
+  - **A refusal ends it.** When the host refuses a hop, do not hop: merge,
+    present, and let the user ask for changes with Edit.
+  - Fine: Claude Design → text-chat → Claude Design. Not allowed: text-chat →
+    text-chat. Not allowed: a 4th hop with `hops 3`.
+- **Declare the chain** in one line under the prompt, main channel first, with
+  the hop count and why it stopped when it did not stop by itself:
+  "Channels: claude-design → text-chat → claude-design (2 hops; stopped: no
+  change)".
 - **Only when it adds value.** Most prompts live well in a single channel.
 
 ## Delivery
@@ -263,8 +284,8 @@ and examples.
 2. **What changed:** at most 3 short bullets.
 3. **Assumptions:** one line, or "none".
 4. The rubric line.
-5. Optional: the model/effort line; other channels used and why; the
-   `{{variables}}` list.
+5. The Channels line when other channels were used. Optional: the
+   model/effort line; the `{{variables}}` list.
 6. The choice (see SKILL.md, step 5), unless `direct` is on.
 
 In export mode, add one line naming the target AI and saying nothing was run.
