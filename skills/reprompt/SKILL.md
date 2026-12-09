@@ -201,16 +201,19 @@ Coverage ~95% (after 1 round). Channel: text-chat. Mode: run.
 
 **Assumptions:** <one line, or "none">
 Rubric (before → after): clarity 2→5, context 1→4, specificity 2→4, constraints 1→4, format 1→5
+<export mode only: For <target>. Nothing was run.>
 
-Run, Edit, Use original or Cancel?
+<run mode: Run, Edit, Use original or Cancel?>
+<export mode: Done, Edit, Use original or Cancel?>
 ````
 
-Optional lines go between the rubric and the question: the Channels line
-when other channels were used ("Channels: claude-design → text-chat (1 hop)"),
-model and effort (core.md, *Model, effort and parameters*), the
-`{{variables}}` list. In export mode add "For <target>. Nothing was run." and
-offer Done instead of Run. With a question tool, the four choices are its
-options; the prompt itself still appears in the message.
+Every line of the template is required, in this order, also when the user
+says to decide the rest: the `<export mode …>` lines only in export mode, the
+`<run mode …>` line only in run mode. Optional lines go between the rubric and
+the question: the Channels line when other channels were used ("Channels:
+claude-design → text-chat (1 hop)"), model and effort (core.md, *Model, effort
+and parameters*), the `{{variables}}` list. With a question tool, the four
+choices are its options; the prompt itself still appears in the message.
 
 ## Iterating
 
