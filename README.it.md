@@ -16,6 +16,7 @@ RePrompt ("Refactor Prompt") riscrive il tuo prompt prima che Claude lo usi. Chi
 - **Skill `reprompt`.** Classifica la richiesta, legge il contesto che trova (CLAUDE.md, file aperti, memoria) e dichiara la copertura in una riga. Sotto la soglia (90% di default) fa fino a tre domande per giro, ognuna con un default che puoi accettare. Poi scrive il prompt, lo controlla una volta con una breve rubrica e ti chiede di scegliere **Esegui**, **Modifica**, **Usa l'originale** o **Annulla**. Un prompt già buono resta com'è.
 - **Fascia sopra il prompt** (mod di Claude Code). **Auto** passa ogni prompt idoneo a RePrompt. **Direct** salta la conferma finale. Clicca un pulsante, oppure porta il fuoco sulla fascia e premi `a` o `d`.
 - **Canali, in una catena limitata.** Quando una parte del prompt appartiene a un altro canale (i testi dentro un design, un'immagine dentro una skill), la skill la rifinisce lì e torna indietro. Al massimo `hops` passaggi per esecuzione (3 di default, mai più di 6); un canale si rivisita solo dopo che il prompt è cambiato, e la catena si ferma a un passaggio che non cambia nulla. La mod fa rispettare il budget e la fascia mostra la catena: `coding → ▸text-chat · hop 1/3 · writing`. Mentre è aperta una finestra di domande, la stessa riga compare sulla finestra.
+- **Prompt e risposte snelli.** Con `lean` attivo (il default) il prompt è scritto in modo compatto, senza perdere contesto, e chiede all'AI di destinazione una risposta snella: prima il risultato, una lunghezza esplicita, niente preamboli né riepiloghi. I prompt per codice e agenti chiedono anche la modifica più piccola, le righe cambiate invece dei file interi, una condizione di arresto e una riga finale sui rischi. `max` rende telegrafiche le risposte a te; i testi per altre persone restano in frasi complete. `off` torna al comportamento precedente.
 - **Comandi `/reprompt`.** I sottocomandi delle impostazioni rispondono subito, senza un turno del modello.
 - **Esecuzione o export.** Esegui il prompt qui, oppure esportalo per un'altra AI (modelli di immagini, altri modelli di chat, agenti) senza eseguire nulla.
 - **Passaggio a superpowers.** Se [superpowers](https://github.com/obra/superpowers) è installato, i compiti di sviluppo passano alle sue skill di brainstorming o di pianificazione, e i bug al debugging sistematico.
@@ -75,6 +76,7 @@ Senza la mod non ci sono la fascia, l'instradamento Auto né la cronologia. Chie
 | `/reprompt lang auto\|<codice>` | Lingua del prompt ottimizzato. |
 | `/reprompt brand <skill>\|off` | Skill di brand per gli output visivi (nessuna di default). |
 | `/reprompt mcp list\|allow <server>\|deny <server>` | Server MCP che RePrompt può leggere per il contesto (nessuno di default). |
+| `/reprompt lean off\|on\|max` | Prompt e risposte che usano meno token (default on). |
 | `/reprompt superpowers on\|off` | Passa i compiti di sviluppo a superpowers, se installato. |
 | `/reprompt history [clear]` | Mostra o cancella la cronologia di questo progetto, con la catena di canali di ogni esecuzione. |
 | `/reprompt diff` | Diff a righe tra l'ultimo prompt originale e quello ottimizzato. |
@@ -110,11 +112,12 @@ Un comando di impostazione scritto mentre Claude lavora aspetta la fine del turn
   "bypass": ">>",
   "superpowers": true,
   "historySize": 50,
-  "hops": 3
+  "hops": 3,
+  "lean": "on"
 }
 ```
 
-`auto`, `direct`, `mcp` e `bypass` sono **solo globali**. Il file di progetto non può impostarli, quindi un repository clonato non può accendere Auto, saltare la tua conferma, allargare l'accesso agli MCP o togliere parole dai tuoi prompt. `bypass` deve essere da uno a quattro simboli. `hops` va da 0 a 6; un progetto può impostarlo. Un valore non valido, o un file che non è JSON valido, viene ignorato con un avviso in `/reprompt status`; vale il livello successivo (progetto, poi globale, poi default). Comandi e pulsanti non riscrivono un file globale che non è JSON valido. I file si rileggono a ogni prompt, quindi le modifiche a mano valgono subito.
+`auto`, `direct`, `mcp` e `bypass` sono **solo globali**. Il file di progetto non può impostarli, quindi un repository clonato non può accendere Auto, saltare la tua conferma, allargare l'accesso agli MCP o togliere parole dai tuoi prompt. `bypass` deve essere da uno a quattro simboli. `hops` va da 0 a 6; un progetto può impostarlo. `lean` vale `off`, `on` o `max`; anche questo può impostarlo un progetto. Un valore non valido, o un file che non è JSON valido, viene ignorato con un avviso in `/reprompt status`; vale il livello successivo (progetto, poi globale, poi default). Comandi e pulsanti non riscrivono un file globale che non è JSON valido. I file si rileggono a ogni prompt, quindi le modifiche a mano valgono subito.
 
 ## Sicurezza
 
@@ -170,6 +173,7 @@ I test della mod sono in `hooks/*.test.ts(x)`, gli eval in `evals/`, gli scenari
 
 - [superpowers](https://github.com/obra/superpowers) di Jesse Vincent (MIT): l'intake in stile brainstorming, la verifica prima di dichiarare finito, il test delle skill con scenari di pressione e la struttura del plugin. Alcuni passaggi della skill ne adattano il testo. Vedi [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - [prompt-optimizer](https://github.com/linshenkx/prompt-optimizer) (AGPL-3.0): solo idee, come l'ottimizzazione separata di prompt utente e di sistema, l'iterazione da feedback, il confronto, una rubrica, la cronologia e le `{{variabili}}`. RePrompt non include testo, template o codice da questo progetto.
+- [caveman](https://github.com/JuliusBrussee/caveman) di Julius Brussee (Apache-2.0) e [ponytail](https://github.com/DietrichGebert/ponytail) di DietrichGebert (MIT): solo idee, per l'impostazione `lean`, come la risposta per prima, niente riempitivi, il codice copiato alla lettera, la modifica più piccola completa, una condizione di arresto e una riga finale sui rischi. RePrompt non include testo o codice da questi progetti e non è affiliato a nessuno dei due; "Caveman" è un marchio di Julius Brussee.
 
 ## Licenza
 

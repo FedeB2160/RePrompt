@@ -37,3 +37,16 @@ SOFTWARE.
 - Project: https://github.com/linshenkx/prompt-optimizer
 - License: AGPL-3.0
 - Used for: ideas only. RePrompt reimplements, in its own words and code, these feature ideas: separate optimization of user prompts and system prompts, iteration on an optimized prompt from feedback, comparison of original and optimized prompts, evaluation with a short rubric, version history, and `{{variables}}` in recurring prompts. No text, template or code from prompt-optimizer is included in RePrompt.
+
+## caveman
+
+- Project: https://github.com/JuliusBrussee/caveman
+- License: Apache-2.0 (Copyright 2026 Julius Brussee; parts released before version 3.0.0 were MIT)
+- Used for: ideas only, in the `lean` setting (`skills/reprompt/references/lean.md`). RePrompt reimplements, in its own words, these ideas: the result first, no ceremony or filler, code and paths copied exactly, never dropping negations, a plain-language floor in the spirit of ASD-STE100, no arrows or invented abbreviations, one example where several show one pattern, an explicit stop condition for agentic work, one line per review finding, search results as `path:line` citations, commit messages with the intent only, and paired baseline/candidate evaluation with a quality check. No text or code from caveman is included in RePrompt.
+- "Caveman" and its logos are trademarks of Julius Brussee. RePrompt is not affiliated with or endorsed by the Caveman project, and no RePrompt feature uses its name.
+
+## ponytail
+
+- Project: https://github.com/DietrichGebert/ponytail
+- License: MIT (Copyright (c) 2026 DietrichGebert)
+- Used for: ideas only, in the `lean` setting. RePrompt reimplements, in its own words, these ideas: ending an agent's reply with one or two lines on what was skipped or not checked and the risks, the smallest complete change (reuse first, no unrequested extras, skipped extras named in one line), writing the rules into each sub-agent's brief because sub-agents do not inherit them, and a setting with levels. No text or code from ponytail is included in RePrompt.
