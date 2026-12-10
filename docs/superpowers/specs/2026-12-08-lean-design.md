@@ -79,7 +79,7 @@ Rules:
 
 `SKILL.md` and `core.md` get one settings row each. `SKILL.md` gets one line in
 *Before you start*: when `lean` is not `off`, also read `references/lean.md`. The
-rules live only in `lean.md` (at most 90 lines).
+rules live only in `lean.md` (about 100 lines; 90 was an estimate).
 
 **Never cut.** Context the target needs, user facts, constraints, negations, numbers
 and units, code, commands, paths, names, quotes, `{{variables}}`, safety and
@@ -141,13 +141,13 @@ stay complete, with no length cap, because they are deliverables.
 **Interplay with existing rules.**
 
 - Coverage and threshold are unchanged, and lean never skips a question. When reply
-  length or format is a gap, the proposed default is the lean one ("Length: ≤ 150
+  length or format is a gap, the proposed default is the lean one ("Length: ≤ 200
   words (default)").
 - Already-good prompt (`SKILL.md`, step 5): lean adds nothing and compresses nothing.
 - Self-critique: lean adds one check to the same single pass, that nothing from the
   never-cut list is lost.
 - Delivery: when lean shaped the prompt, one "What changed" bullet says how (for
-  example "Lean: reply ≤ 150 words, result first, risk line"). The user can say
+  example "Lean: reply ≤ 200 words, result first, risk line"). The user can say
   "without lean" in Edit or in the request.
 - No new rubric criterion and no token numbers inside a run. The optimized prompt
   often grows because context is added, so a before/after count would mislead.

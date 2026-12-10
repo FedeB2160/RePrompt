@@ -8,7 +8,8 @@ shrinks: everything core.md, *Everything inside*, asks for stays in the prompt.
 
 At every level these survive: the context the target needs; every fact the user
 gave (names, numbers, units, dates, code, commands, paths, quotes,
-`{{variables}}`); constraints and their negations (not, never, no, only, except);
+`{{variables}}`); constraints, and every word that limits or reverses one (not, never, no, only,
+except);
 safety, approval and confirmation rules. A sentence that could be read two ways
 goes back to full form. Clarity beats length.
 
@@ -17,7 +18,7 @@ goes back to full form. Clarity beats length.
 This is how you write the prompt, not a style rule for the target.
 
 - Each rule once, in one sentence. Merge rules that say the same thing.
-- Plain words, active voice, imperatives, one term per thing.
+- Short common words, direct commands, the same word for the same thing.
 - No filler, hedging, courtesy, praise of the target or restated goals. A role
   line stays only when it sets knowledge or an audience the target needs.
 - Compact forms where they read in one pass: `key: value` lines, ranges (`3–5`),
@@ -33,7 +34,8 @@ order. Where the user set a value, keep it; otherwise write the default shown.
 
 1. **Order:** "Open with the main point or result; give reasons after, briefly."
 2. **Length:** one count for the whole reply, examples and code included.
-   Default for a chat answer or explanation: ≤ 200 words in ≤ 8 bullets or short
+   Only for coding and agentic targets it counts the prose, never the code or
+   diffs (default ≤ 150 words of prose). Default for a chat answer or explanation: ≤ 200 words in ≤ 8 bullets or short
    paragraphs; at `max`, ≤ 8 lines of ≤ 12 words. A list: ≤ 7 items.
 3. **Format:** the most compact one the reader can use: code only, JSON,
    `key: value`, short bullets. A table only to compare items.
@@ -44,19 +46,20 @@ order. Where the user set a value, keep it; otherwise write the default shown.
 Length and format do the work: never a token budget, never "think less".
 For coding and agentic targets the output section also has:
 
-6. **Smallest change:** "Make the smallest change that fully solves the task.
-   Reuse existing code first. Add no options, abstractions or features nobody
-   asked for; name skipped extras in one line." Validation, error handling,
+6. **Smallest change:** "Solve the whole task with the least new code. Use
+   code that already exists before writing more. Add no options, abstractions
+   or features beyond the request; list any you left out in one line." Validation, error handling,
    security and needed tests stay.
 7. **Changed lines:** changes shown as changed lines with a little context, never
    as whole files (a new file is shown whole).
 8. **Stop condition:** stop when the acceptance check passes (name it: the tests,
    the build, the output). No polish or cleanup after.
-9. **Closing line:** one or two lines on what was not done or not checked, and
-   any risk the user must know.
+9. **Closing line:** one or two lines on what was skipped or left unchecked,
+   and the risks that follow from it.
 10. **Sub-agents:** when the prompt delegates, each sub-agent's brief carries
-    items 1–9 itself (sub-agents do not inherit them) and asks for search
-    results as `path:line` citations, not file contents.
+    items 1–9 itself at the `on` values (sub-agents do not inherit them, and the
+    parent reads their reports, not the user) and asks for search results as
+    `path:line` citations, not file contents.
 
 Task formats: a review is one line per finding, `path:line: severity: problem.
 fix.`; a commit message states the intent only.
@@ -72,7 +75,9 @@ for their own reading, is not a deliverable for others.
 - `max`: the same, and replies the user reads are telegraphic: fragments allowed,
   articles and connectives dropped where the meaning stays, one fact per line.
   Write this style into the prompt; core.md's caution about rigid style rules
-  does not apply here, a clipped style is the point. The reader rule still wins.
+  does not apply here, a clipped style is the point. The reader rule still wins,
+  so `max` never reaches a system prompt's or a skill's own replies, which go
+  to other people.
 
 ## Channels
 
@@ -93,7 +98,7 @@ for their own reading, is not a deliverable for others.
 - **Already good:** a prompt that is already good stays as SKILL.md, step 5, says.
 - **Self-critique:** in the same single pass, check that nothing under *Never
   cut* is gone and that the output section has its items.
-- **Delivery:** one "What changed" bullet starts with "Lean:" and says what it set
+- **Delivery:** when lean changed the prompt, one "What changed" bullet starts with "Lean:" and says what it set
   ("Lean: reply ≤ 200 words, result first, no recap"). The template lines stay.
 - **Run mode:** when you then act on the prompt yourself, your reply obeys its
   output section line by line: the order, the count, the edges and, at `max`,
