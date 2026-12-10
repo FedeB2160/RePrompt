@@ -20,6 +20,7 @@ Settings come, in order of precedence, from:
 | `threshold` | 90 | Coverage needed before writing (50–100). |
 | `rounds` | 3 | Maximum question rounds (1–10). |
 | `hops` | 3 | Hops between channels per run (0–6; never more than 6). |
+| `lean` | `on` | Compact prompts and lean replies (`off`, `on`, `max`); see [lean.md](lean.md). |
 | `mode` | `auto` | `run` in the current assistant, `export` for another AI, or `auto` (decide from the request). |
 | `target` | null | Default target AI for export. |
 | `lang` | `auto` | Language of the optimized prompt; `auto` follows the rule below. |

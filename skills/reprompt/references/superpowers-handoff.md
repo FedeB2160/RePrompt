@@ -37,6 +37,9 @@ text.
      may confirm or revisit these.
    - **Context already read:** the files and sources you looked at, with one
      line on what each showed.
+   - **Lean:** the `lean` level when it is not `off`, with "chat replies only":
+     the lean reply rules ([lean.md](lean.md)) shape chat messages, never specs,
+     plans or files.
 4. Then follow the invoked skill fully. Its own rules decide what happens next
    (questions, a design, a plan, a fix); RePrompt's flow is over once the
    history entry is recorded.

@@ -1,8 +1,8 @@
 import type { EngineInterface } from 'claude-code'
 
-import type { Loaded, Mode, Phase, Settings, Source, Trail } from '../types'
+import type { Lean, Loaded, Mode, Phase, Settings, Source, Trail } from '../types'
 
-export type { Loaded, Mode, Phase, Settings, Source, Trail }
+export type { Lean, Loaded, Mode, Phase, Settings, Source, Trail }
 
 /** `dir`, `global` and `history` are null when no home folder is known: they must never fall inside the project. */
 export type Paths = { dir: string | null; global: string | null; project: string | null; history: string | null }
@@ -24,6 +24,7 @@ export const DEFAULTS: Settings = {
   superpowers: true,
   historySize: 50,
   hops: 3,
+  lean: 'on',
 }
 
 /** Hops between channels a run may never exceed, whatever a setting or the skill asks. */
@@ -48,6 +49,7 @@ const CHECKS: { [K in Exclude<keyof Settings, 'version'>]: Check } = {
   threshold: v => isInt(v, 50, 100),
   rounds: v => isInt(v, 1, 10),
   mode: v => (v === 'auto' || v === 'run' || v === 'export' ? null : 'must be auto, run or export'),
+  lean: v => (v === 'off' || v === 'on' || v === 'max' ? null : 'must be off, on or max'),
   target: isTextOrNull,
   lang: v => (v === 'auto' || (typeof v === 'string' && /^[a-z]{2,3}(-[a-z0-9]{2,8})?$/i.test(v)) ? null : 'must be auto or a language code such as en or it'),
   brand: isTextOrNull,

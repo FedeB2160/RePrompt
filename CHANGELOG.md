@@ -6,6 +6,8 @@ All notable changes to RePrompt are listed here. The format follows [Keep a Chan
 
 ### Added
 
+- `lean` setting (`off`, `on`, `max`; default `on`) and `/reprompt lean` (also `reprompt lean <level>` in chat). With it the skill reads `references/lean.md`: compact prompts, and an output section that asks the target AI for the result first, an explicit length, a compact format and no preamble or recap; for coding and agentic targets also the smallest change, changed lines, a stop condition and a closing risk line. Ideas from caveman and ponytail, credited in THIRD_PARTY_NOTICES.md.
+- Eval cases `lean-export-text`, `lean-agentic`, `lean-run-short`, `lean-off-run` and `lean-max-run`, plus a grader that keeps reply rules out of image prompts.
 - Bounded channel chain: the skill may revisit a channel after the prompt changed, up to `hops` hops per run (default 3, never more than 6), and stops at a pass that changes nothing. The chain is declared under the prompt.
 - `hops` setting and `/reprompt hops <0-6>` (also `reprompt hops <n>` in chat).
 - Served tool `trail` (`mcp__reprompt__trail`): the mod keeps the run's chain, phase, coverage and round, and refuses a hop past the budget.

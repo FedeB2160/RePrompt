@@ -35,6 +35,7 @@ Targets today: Claude Code CLI, the Code tab of the desktop app, the VS Code ext
 - `prompt-builder` (author's own skill): flow, coverage threshold, intake, self-critique checklist, target-model adaptation, effort guidance, legacy-prompt cleanup, channel orchestration, 10 channel references. Rewritten in English. Every reference to the author's company brand, the HTML guide and personal preferences are removed; brand becomes a setting (default none).
 - [obra/superpowers](https://github.com/obra/superpowers) (MIT, © 2025 Jesse Vincent): brainstorming intake method, session bootstrap re-injected after compaction, verification before completion, skill testing with pressure scenarios, plugin + marketplace layout. Adapted text keeps the MIT notice in `THIRD_PARTY_NOTICES.md`.
 - [linshenkx/prompt-optimizer](https://github.com/linshenkx/prompt-optimizer) (AGPL-3.0): **ideas only**, reimplemented from scratch: separate user/system prompt optimization, iteration from feedback, original/optimized comparison, a short evaluation rubric, version history, `{{variables}}` in recurring prompts. No text, template or code is copied.
+- [caveman](https://github.com/JuliusBrussee/caveman) (Apache-2.0, © 2026 Julius Brussee; "Caveman" is a trademark) and [ponytail](https://github.com/DietrichGebert/ponytail) (MIT, © 2026 DietrichGebert): **ideas only**, for the `lean` setting (see `docs/superpowers/specs/2026-12-08-lean-design.md`). No text or code is copied, so no Apache-2.0 §4 notice or change statement is needed; no RePrompt feature uses either name.
 
 ## 3. Repository layout
 
@@ -49,6 +50,7 @@ reprompt/
 │       ├── core.md            rules shared by all channels
 │       ├── host-claude-code.md   Claude-specific mechanics only
 │       ├── chat-commands.md   settings typed in chat (no mod)
+│       ├── lean.md            compact prompts and lean replies (setting `lean`)
 │       ├── superpowers-handoff.md
 │       └── channels/          text-chat, image, coding, claude-code, agent-design,
 │                              system-prompt, claude-skills,
@@ -90,6 +92,7 @@ Settings precedence: settings the user writes in the message for this run > the 
 Kept from prompt-builder: target-model adaptation; never ask the model to write out its reasoning; depth via effort; explicit exceptions instead of absolute "never"; cleanup of prompts written for older models; channel orchestration, now bounded and enforced (§16): at most `hops` hops per run, never more than 6, a revisit only after the prompt changed, a stop at a pass that changes nothing.
 
 Constraints: frontmatter `description` < 1024 characters and about triggers only; SKILL.md < ~500 lines with domain detail in `references/`; verification before claiming completion ("evidence over claims").
+**Lean prompts and replies.** With `lean` on (the default) the skill also reads `references/lean.md`. The prompt is written compact (each rule once, plain words, `key: value` forms, no filler), and it gets an output section that fixes the reply's shape: the result first, an explicit length, a compact format, no preamble or recap, payload verbatim. Coding and agentic targets also get the smallest change, changed lines instead of whole files, a stop condition, a closing risk line, and the same rules in each sub-agent's brief. `max` adds a telegraphic style for replies the user reads; deliverables for other people stay in plain sentences. Context, user facts, negations and safety rules are never cut, and an already-good prompt is left alone. Savings are measured by paired eval cases, not inside a run. Design: `docs/superpowers/specs/2026-12-08-lean-design.md`.
 
 ## 5. Prompt routing (mod)
 
@@ -147,7 +150,8 @@ Schema v1 and defaults:
   "bypass": ">>",
   "superpowers": true,
   "historySize": 50,
-  "hops": 3
+  "hops": 3,
+  "lean": "on"
 }
 ```
 
@@ -168,6 +172,7 @@ Schema v1 and defaults:
 | `superpowers` | bool | Hand off to superpowers when installed. |
 | `historySize` | 0–500 | Entries kept per project. |
 | `hops` | 0–6 | Hops between channels per run; the cap of 6 holds whatever a file or the skill asks. |
+| `lean` | `off`/`on`/`max` | Compact prompts and lean replies (default `on`). Not global-only: it shapes length and form, never safety rules. |
 
 Rules:
 - Merge: defaults ← global ← project, key by key, except the global-only keys.

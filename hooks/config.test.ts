@@ -20,6 +20,7 @@ const DESIGN_DEFAULTS = {
   superpowers: true,
   historySize: 50,
   hops: 3,
+  lean: 'on',
 }
 
 test('defaults match the design', () => {
@@ -201,4 +202,21 @@ test('hops is a whole number from 0 to 6, and a project may set it', () => {
   expect(high.values.hops).toBeUndefined()
   expect(high.warnings[0]).toContain('"hops" must be a whole number from 0 to 6')
   expect(validate({ hops: -1 }, 'global').warnings.length).toBe(1)
+})
+
+test('lean accepts off, on and max; anything else is ignored with a warning', () => {
+  expect(validate({ lean: 'max' }, 'global').values).toEqual({ lean: 'max' })
+  for (const bad of ['ultra', true]) {
+    const v = validate({ lean: bad }, 'global')
+    expect(v.values).toEqual({})
+    expect(v.warnings[0]).toContain('"lean" must be off, on or max')
+  }
+  expect(merge({ lean: 'ultra' }, undefined).settings.lean).toBe('on')
+})
+
+test('a project file may set lean', () => {
+  const loaded = merge(undefined, { lean: 'off' })
+  expect(loaded.settings.lean).toBe('off')
+  expect(loaded.sources.lean).toBe('project')
+  expect(loaded.warnings).toEqual([])
 })

@@ -54,6 +54,7 @@ export const HELP = `RePrompt commands
   /reprompt skip <w1, w2, ...>  messages Auto never routes
   /reprompt bypass <prefix>     start a prompt with it to skip Auto (default >>)
   /reprompt mode auto|run|export, target <ai>|auto, lang auto|<code>
+  /reprompt lean off|on|max     token-lean prompts and replies (default on)
   /reprompt brand <skill>|off   brand skill for visual outputs
   /reprompt mcp list|allow <server>|deny <server>   MCP servers RePrompt may read for context
   /reprompt superpowers on|off  hand development tasks to superpowers when installed
@@ -103,6 +104,9 @@ export function parse(args: string): Parsed {
     case 'mode':
       if (['auto', 'run', 'export'].includes(v)) return one ? { kind: 'set', patch: { mode: v as Settings['mode'] } } : usage('mode auto|run|export')
       return one ? { kind: 'error', message: 'mode must be auto, run or export.' } : prompt
+    case 'lean':
+      if (['off', 'on', 'max'].includes(v)) return one ? { kind: 'set', patch: { lean: v as Settings['lean'] } } : usage('lean off|on|max')
+      return one ? { kind: 'error', message: 'lean must be off, on or max.' } : prompt
     case 'target':
       return one ? { kind: 'set', patch: { target: one.toLowerCase() === 'auto' ? null : one } } : prompt
     case 'lang':

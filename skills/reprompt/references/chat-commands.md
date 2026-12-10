@@ -27,6 +27,7 @@ new value (or the error), in the user's language, and wait.
 | `reprompt threshold <50-100>` | Coverage threshold. |
 | `reprompt rounds <1-10>` | Maximum question rounds. |
 | `reprompt hops <0-6>` | Hops between channels per run; 0 = one channel. |
+| `reprompt lean off\|on\|max` | Token-lean prompts and replies; `off` = as before. |
 | `reprompt mode auto\|run\|export` | Run here, export for another AI, or decide from the request. |
 | `reprompt target <ai>\|auto` | Default export target; `auto` clears it. |
 | `reprompt lang auto\|<code>` | Language of the optimized prompt (`it`, `en`, `de`…). |
