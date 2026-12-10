@@ -28,25 +28,26 @@ This is how you write the prompt, not a style rule for the target.
 
 ## Lean reply
 
-Give the prompt an output section that fixes the shape of the reply, in this
-order. Fill only what the prompt leaves open; keep what the user set.
+Give the prompt an output section with one line for each item below, in this
+order. Where the user set a value, keep it; otherwise write the default shown.
 
-1. **Order:** the result first; reasons after, short.
-2. **Length:** an explicit count. When the user gave none, take the shortest that
-   does the job: a chat answer or explanation ≤ 200 words (`max`: ≤ 120), a list
-   ≤ 7 items.
+1. **Order:** "Open with the main point or result; give reasons after, briefly."
+2. **Length:** one count for the whole reply, examples and code included.
+   Default for a chat answer or explanation: ≤ 200 words in ≤ 8 bullets or short
+   paragraphs; at `max`, ≤ 8 lines of ≤ 12 words. A list: ≤ 7 items.
 3. **Format:** the most compact one the reader can use: code only, JSON,
    `key: value`, short bullets. A table only to compare items.
-4. **Edges:** the reply starts with content and ends when the content ends: no
-   greeting, no restated task, no recap, no summary, no offer of more help.
-5. **Payload:** code, commands, paths and error text copied exactly.
+4. **Edges:** "Start with the content and stop when it ends: no introduction, no
+   recap, no offer of more help, no sections or tables beyond what is asked."
+5. **Payload:** "Copy code, commands, paths and error text exactly."
 
 Length and format do the work: never a token budget, never "think less".
 For coding and agentic targets the output section also has:
 
-6. **Smallest change** that fully solves the task: reuse existing code first; no
-   options, abstractions or features nobody asked for; skipped extras named in
-   one line. Validation, error handling, security and needed tests stay.
+6. **Smallest change:** "Make the smallest change that fully solves the task.
+   Reuse existing code first. Add no options, abstractions or features nobody
+   asked for; name skipped extras in one line." Validation, error handling,
+   security and needed tests stay.
 7. **Changed lines:** changes shown as changed lines with a little context, never
    as whole files (a new file is shown whole).
 8. **Stop condition:** stop when the acceptance check passes (name it: the tests,
@@ -64,7 +65,8 @@ fix.`; a commit message states the intent only.
 
 A deliverable for other people (an email, a report, docs, UI copy, a reply to a
 customer) stays in plain, complete sentences at every level: lean cuts its
-filler, not its grammar.
+filler, not its grammar. An answer the user asked for themself, in run mode or
+for their own reading, is not a deliverable for others.
 
 - `on`: everything above.
 - `max`: the same, and replies the user reads are telegraphic: fragments allowed,
@@ -93,6 +95,9 @@ filler, not its grammar.
   cut* is gone and that the output section has its items.
 - **Delivery:** one "What changed" bullet starts with "Lean:" and says what it set
   ("Lean: reply ≤ 200 words, result first, no recap"). The template lines stay.
+- **Run mode:** when you then act on the prompt yourself, your reply obeys its
+  output section line by line: the order, the count, the edges and, at `max`,
+  the clipped style.
 - **Without lean:** "without lean" in the request or in Edit makes this run `off`.
 - **Superpowers handoff:** the context passed on says "Lean: <level>, chat
   replies only". There, chat messages follow the lean reply; specs, plans and

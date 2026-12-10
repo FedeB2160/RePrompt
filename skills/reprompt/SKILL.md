@@ -33,6 +33,8 @@ would change the output, then shaping the prompt for its target.
    With no host reference (plain chat apps), use the defaults and
    [references/chat-commands.md](references/chat-commands.md).
 3. **Read the channel file** for the target before writing (table below).
+4. **When `lean` is not `off`, read [references/lean.md](references/lean.md)**
+   before writing: compact prompts and lean replies.
 
 ## Final filter
 
@@ -61,6 +63,7 @@ yourself.
 | `threshold` | 90 | Coverage needed before writing. |
 | `rounds` | 3 | Maximum question rounds; then assume and declare. |
 | `hops` | 3 | Hops between channels per run; 0 = one channel, never more than 6. |
+| `lean` | `on` | Token-lean prompts and replies: `off`, `on`, `max`. |
 | `mode` | `auto` | `run` here, `export` for another AI, `auto` = decide from the request. |
 | `target` | null | Default export target. |
 | `lang` | `auto` | Language of the optimized prompt. |

@@ -9,4 +9,4 @@ allowed_tools: [Read, Glob, Grep, Skill, mcp__reprompt__settings, mcp__reprompt_
 
 RePrompt settings for this run: direct on, lean max.
 
-Optimize this prompt and then do it: "explain how a hash map handles collisions to a junior developer"
+Optimize this prompt and then do it: "I'm a junior developer: explain to me how a hash map handles collisions"
